@@ -326,3 +326,78 @@ render();
  document.addEventListener('input',e=>{if(e.target.id==='tech-admin-search'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-tech-record]').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))}});
  render();
 })();
+
+/* Academy catalog and enrolled student workspace. Video delivery stays disabled until signed playback is configured. */
+(() => {
+ const baseCatalogue=catalogue,baseDetail=detail,baseAccount=account;
+ const duration=n=>n==null?'Duración por confirmar':Number(n)<60?Number(n)+' min':Math.floor(Number(n)/60)+' h '+(Number(n)%60?Number(n)%60+' min':'');
+ const currency=p=>esc(p.currency||'USD')+' '+Number(p.price).toFixed(2);
+ const pic=p=>p&&typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="academy-card-fallback">'+icon('academy')+'</div>';
+ const courses=()=>state.items.filter(p=>p.type==='academia');
+ let search='',cat='',courseData=[],metadataLoad=false,metaError=false,room=null,roomSeq=0;
+ async function loadMetadata(){
+  if(metadataLoad)return;metadataLoad=true;
+  try{const {data,error}=await db.from('courses').select('id,product_id,instructor,duration_minutes,requirements,syllabus');if(error)throw error;courseData=data||[];metaError=false;}catch{metaError=true;}finally{metadataLoad=false;if(location.hash==='#academia')render()}
+ }
+ const metadata=p=>courseData.find(c=>c.product_id===p.id);
+ const courseCard=p=>{const c=metadata(p);return '<article class="card academy-course"><div class="academy-course-media">'+pic(p)+'<span class="academy-course-format">ONLINE</span></div><div class="card-body"><span class="tag">'+esc(p.cat||'Formación')+'</span><h3>'+esc(p.name)+'</h3><p class="academy-excerpt">'+esc(p.desc||'Consulta el programa del curso.')+'</p><div class="academy-meta">'+icon('academy')+' '+esc(c?.instructor||'Instructor por confirmar')+'<span>'+esc(duration(c?.duration_minutes))+'</span></div><div class="academy-card-bottom"><strong class="price">'+currency(p)+'</strong><button class="btn" data-academy-action="detail" data-academy-id="'+esc(p.id)+'">Ver programa</button></div></div></article>'};
+ const list=()=>courses().filter(p=>(!cat||p.cat===cat)&&String(p.name+' '+p.desc+' '+p.cat).toLowerCase().includes(search.toLowerCase()));
+ function refreshResults(){const out=document.querySelector('#academy-results');if(!out)return;const rows=list();document.querySelector('#academy-count').textContent=rows.length+' '+(rows.length===1?'curso':'cursos');out.innerHTML=rows.length?rows.map(courseCard).join(''):'<div class="shop-empty">'+icon('academy')+'<h3>'+(courses().length?'No encontramos cursos con esos filtros':'La oferta formativa estará disponible próximamente')+'</h3><p>'+(courses().length?'Prueba con otra búsqueda.':'Estamos preparando los programas de formación. Consulta con nuestro equipo para conocer las novedades.')+'</p><a class="btn secondary" href="'+whats+'" target="_blank" rel="noopener">Consultar formación</a></div>'}
+ catalogue=function(type){
+  if(type!=='academia')return baseCatalogue(type);
+  const cats=[...new Set(courses().map(p=>p.cat))];
+  return heading('Formación especializada','Academia online','Desarrolla tus conocimientos en electrónica automotriz desde un entorno de aprendizaje profesional.')+section('<div class="academy-intro"><div><div class="eyebrow">Tu próximo nivel</div><h2>Aprende a tu ritmo.</h2><p>Explora los programas de formación, consulta sus requisitos y accede a tu espacio de aprendizaje cuando tengas una inscripción activa.</p><button class="btn" data-academy-action="my">Ir a mis cursos</button></div><div class="academy-intro-photo"></div></div><div class="academy-benefits">'+[['academy','Formación especializada','Programas organizados por módulos y lecciones.'],['shield','Acceso individual','Tu aula estará vinculada a tu cuenta.'],['file','Seguimiento del progreso','Consulta tu avance en cada programa.']].map(([i,t,d])=>'<article>'+icon(i)+'<h3>'+t+'</h3><p>'+d+'</p></article>').join('')+'</div><div class="heading"><div><div class="eyebrow">Catálogo formativo</div><h2>Cursos disponibles</h2><p id="academy-count" class="muted"></p></div></div><div class="shop-filter-panel academy-filters"><label>Buscar curso<input type="search" id="academy-search" placeholder="Nombre o tema del curso…" value="'+esc(search)+'"></label><label>Categoría<select id="academy-cat"><option value="">Todas las categorías</option>'+cats.map(c=>'<option '+(c===cat?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label></div><div id="academy-results" class="grid"></div>');
+ };
+ detail=async function(id){
+  const p=state.items.find(x=>x.id===id);if(!p||p.type!=='academia')return baseDetail(id);
+  const m=document.querySelector('#modal');m.classList.add('shop-modal');m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="tag">Curso online</div><h2>'+esc(p.name)+'</h2><p class="muted">Cargando programa…</p>';m.showModal();
+  let c=metadata(p),mods=[],unavailable=false;
+  try{if(!c){const r=await db.from('courses').select('id,product_id,instructor,duration_minutes,requirements,syllabus').eq('product_id',p.id).maybeSingle();if(r.error)throw r.error;c=r.data}
+   if(c){const r=await db.from('course_modules').select('id,title,position,lessons(id,title,position,duration_seconds,published)').eq('course_id',c.id).order('position');if(r.error)throw r.error;mods=r.data||[]}}
+  catch{unavailable=true}
+  if(!m.open||m.querySelector('h2')?.textContent!==p.name)return;
+  m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="academy-detail-head"><div class="shop-detail-media">'+pic(p)+'</div><div><div class="tag">Curso online</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc(p.desc)+'</p><p>'+esc(c?.instructor||'Instructor por confirmar')+' · '+esc(duration(c?.duration_minutes))+'</p><p class="price">'+currency(p)+'</p><div class="row"><button class="btn" data-academy-action="add" data-academy-id="'+esc(p.id)+'">Agregar al carrito</button><a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, quisiera información del curso '+p.name)+'" target="_blank" rel="noopener">Consultar</a></div></div></div><div class="academy-detail-program"><h3>Requisitos</h3><p>'+esc(c?.requirements||'Por confirmar con el instructor.')+'</p><h3>Temario</h3><p>'+esc(c?.syllabus||'El programa detallado se publicará cuando esté disponible.')+'</p>'+ (unavailable?'<p class="muted">No pudimos cargar el temario completo en este momento.</p>':mods.map((x,i)=>'<details class="details"><summary>Módulo '+(i+1)+' · '+esc(x.title)+'</summary><ul>'+ (x.lessons||[]).filter(l=>l.published).sort((a,b)=>a.position-b.position).map(l=>'<li>'+esc(l.title)+'</li>').join('')+'</ul></details>').join(''))+'</div>';
+ };
+ const activeEnrollment=id=>state.enrollments.find(e=>e.course_id===id&&e.status==='active');
+ async function openRoom(id){
+  if(!user||!activeEnrollment(id))return toast('No tienes una inscripción activa en este curso.');
+  const owner=user.id,seq=++roomSeq;room={id,owner,loading:true};render();
+  try{
+   const enrollment=await db.from('enrollments').select('course_id,status,courses(id,product_id,instructor,products(name,image_url))').eq('user_id',owner).eq('course_id',id).eq('status','active').maybeSingle();
+   if(enrollment.error||!enrollment.data)throw Error('access');
+   const modules=await db.from('course_modules').select('id,title,position,lessons(id,title,description,position,duration_seconds,published)').eq('course_id',id).order('position');
+   if(modules.error)throw modules.error;
+   const groups=(modules.data||[]).map(m=>({...m,lessons:(m.lessons||[]).filter(l=>l.published).sort((a,b)=>a.position-b.position)}));
+   const flat=groups.flatMap(m=>m.lessons),ids=flat.map(l=>l.id);
+   const progress=ids.length?await db.from('lesson_progress').select('lesson_id,completed,seconds_watched').eq('user_id',owner).in('lesson_id',ids):{data:[]};
+   if(progress.error)throw progress.error;if(seq!==roomSeq||user?.id!==owner)return;
+   const completed=new Map((progress.data||[]).map(p=>[p.lesson_id,p]));room={id,owner,course:enrollment.data.courses,groups,flat,completed,selected:(flat.find(l=>!completed.get(l.id)?.completed)||flat[0])?.id};render();
+  }catch{if(seq===roomSeq&&user?.id===owner){room={id,owner,error:true};render()}}
+ }
+ function classroom(){
+  if(room.loading)return empty('Cargando aula virtual…');
+  if(room.error)return empty('No pudimos abrir el aula. Comprueba tu inscripción y vuelve a intentarlo.');
+  const lesson=room.flat.find(x=>x.id===room.selected),done=room.flat.filter(x=>room.completed.get(x.id)?.completed).length,pct=room.flat.length?Math.round(done/room.flat.length*100):0;
+  return '<div class="academy-room-head"><div><div class="eyebrow">Aula virtual</div><h2>'+esc(room.course?.products?.name||'Mi curso')+'</h2></div><button class="btn secondary" data-academy-action="back">Volver a mis cursos</button></div><div class="academy-room"><aside class="academy-sidebar"><h3>Contenido del curso</h3><p>'+done+' de '+room.flat.length+' lecciones completadas</p><div class="academy-progress"><span style="width:'+pct+'%"></span></div><b>'+pct+'% completado</b>'+room.groups.map((m,i)=>'<div class="academy-module"><h4>Módulo '+(i+1)+' · '+esc(m.title)+'</h4>'+m.lessons.map(l=>'<button class="academy-lesson '+(l.id===room.selected?'selected':'')+'" data-academy-action="lesson" data-academy-id="'+esc(l.id)+'"><span>'+ (room.completed.get(l.id)?.completed?'✓':'▷')+'</span><span>'+esc(l.title)+'</span></button>').join('')+'</div>').join('')+'</aside><div class="academy-player"><div class="academy-video-placeholder">'+icon('academy')+'<strong>Reproductor privado</strong><p>Los videos estarán disponibles cuando se configure el servicio de reproducción segura.</p></div>'+(lesson?'<div class="academy-lesson-content"><div class="eyebrow">Lección</div><h2>'+esc(lesson.title)+'</h2><p>'+esc(lesson.description||'Contenido de la lección pendiente de publicación.')+'</p><p class="muted">El progreso de video se habilitará junto con el reproductor.</p><div class="row">'+(lesson.description?.trim()?'<button class="btn secondary" data-academy-action="complete" '+(room.completed.get(lesson.id)?.completed?'disabled':'')+'>'+ (room.completed.get(lesson.id)?.completed?'Completada':'Marcar como estudiada')+'</button>':'')+'<button class="btn" data-academy-action="next" '+(room.flat.indexOf(lesson)>=room.flat.length-1?'disabled':'')+'>Siguiente lección</button></div></div>':'<div class="academy-lesson-content"><h3>Todavía no hay lecciones publicadas.</h3></div>')+'</div></div>';
+ }
+ account=function(){
+  if(!user||authBusy||recovery||accountTab!=='cursos')return baseAccount();
+  if(room&&(room.owner!==user.id||!activeEnrollment(room.id))){room=null;roomSeq++}
+  const content=room?classroom():'<div class="academy-my-head"><div><h3>Mis cursos</h3><p class="muted">Accede a tus inscripciones activas.</p></div>'+btn('Explorar academia','#academia',true)+'</div>'+(state.enrollments.length?'<div class="academy-my-grid">'+state.enrollments.map(e=>'<article class="academy-my-card">'+icon('academy')+'<div><h3>'+esc(e.courses?.products?.name||'Curso inscrito')+'</h3><p>'+esc(e.status==='active'?'Inscripción activa':'Acceso no disponible')+'</p></div><button class="btn" data-academy-action="open" data-academy-id="'+esc(e.course_id)+'" '+(e.status!=='active'?'disabled':'')+'>Entrar al aula</button></article>').join('')+'</div>':empty('Todavía no tienes cursos inscritos.'));
+  return heading('Área privada','Mi cuenta','Gestiona tus compras, formación y servicios técnicos.')+section('<div class="heading"><div><h2>Hola, '+esc(state.profile?.name||user.email)+'</h2><p class="muted">'+esc(user.email)+'</p></div><div class="row">'+(state.admin?btn('Administración','#admin'):'')+'<button class="tab" onclick="logout()">Cerrar sesión</button></div></div>'+tabs([['compras','Mis compras'],['descargas','Descargas'],['cursos','Mis cursos'],['solicitudes','Solicitudes']],accountTab,'setAccount')+content);
+ };
+ const prevRender=render;render=function(){if(!user&&room){room=null;roomSeq++}prevRender();refreshResults()};
+ document.addEventListener('input',e=>{if(e.target.id==='academy-search'){search=e.target.value;refreshResults()}});
+ document.addEventListener('change',e=>{if(e.target.id==='academy-cat'){cat=e.target.value;refreshResults()}});
+ document.addEventListener('click',async e=>{const b=e.target.closest('[data-academy-action]');if(!b)return;const a=b.dataset.academyAction,id=b.dataset.academyId;
+  if(a==='my'){room=null;roomSeq++;accountTab='cursos';location.hash='cuenta';render()}
+  else if(a==='detail')detail(id);else if(a==='add')add(id);else if(a==='open')openRoom(id);else if(a==='back'){room=null;roomSeq++;render()}
+  else if(room&&!room.loading&&!room.error&&room.owner===user?.id&&activeEnrollment(room.id)){
+   if(a==='lesson'&&room.flat.some(l=>l.id===id)){room.selected=id;render()}
+   else if(a==='next'){const n=room.flat.findIndex(l=>l.id===room.selected);if(n<room.flat.length-1){room.selected=room.flat[n+1].id;render()}}
+   else if(a==='complete'){const l=room.flat.find(x=>x.id===room.selected);if(!l?.description?.trim()||b.disabled)return;const current=room,owner=user.id;b.disabled=true;try{const {error}=await db.from('lesson_progress').upsert({user_id:owner,lesson_id:l.id,completed:true,updated_at:new Date().toISOString()},{onConflict:'user_id,lesson_id'});if(error)throw error;if(room===current&&user?.id===owner){room.completed.set(l.id,{completed:true});render();toast('Lección marcada como estudiada.')}}catch{b.disabled=false;toast('No pudimos guardar el progreso.')}}
+  }
+ });
+ window.addEventListener('hashchange',()=>{if(location.hash==='#academia')loadMetadata();if(location.hash!=='#cuenta'&&room){room=null;roomSeq++}});
+ if(location.hash==='#academia')loadMetadata();render();
+})();
