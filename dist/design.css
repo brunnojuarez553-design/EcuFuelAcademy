@@ -100,3 +100,17 @@ body[data-page]:not([data-page="inicio"]) .section .banner .eyebrow{color:var(--
 @media (prefers-reduced-motion: reduce) {
   [data-scroll-reveal] { opacity: 1 !important; transform: none !important; animation: none !important; }
 }
+
+/* Interactive cutaway lens: identical framing to the original hero image. */
+.hero{--scan-x:75%;--scan-y:48%;--scan-radius:clamp(90px,10vw,158px)}
+.hero-scan-image{position:absolute;inset:0;z-index:-2;pointer-events:none;background:url('assets/hero-internals.webp') center right/cover no-repeat;filter:saturate(.8);clip-path:circle(var(--scan-radius) at var(--scan-x) var(--scan-y));opacity:0;transition:opacity .23s ease}
+.hero-scan-ring{position:absolute;left:var(--scan-x);top:var(--scan-y);width:calc(var(--scan-radius) * 2);height:calc(var(--scan-radius) * 2);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:1;border:1px solid #ff9b57a8;box-shadow:0 0 25px #ff762b30,inset 0 0 18px #ff762b25;opacity:0;transition:opacity .23s ease}
+.hero-scan-ring::after{content:"";position:absolute;inset:5px;border:1px solid #ffffff25;border-radius:inherit}
+.hero[data-scan-active="true"] .hero-scan-image,.hero[data-scan-active="true"] .hero-scan-ring{opacity:1}
+.hero .hero-copy{position:relative;z-index:2}
+.hero-scan-control{position:absolute;z-index:3;right:clamp(22px,5vw,76px);bottom:62px;display:inline-flex;align-items:center;gap:9px;padding:9px 13px;border:1px solid #ffffff32;border-radius:7px;background:#0a1424c9;color:#e4eaf1;font:600 11px/1.2 'DM Sans',sans-serif;letter-spacing:.05em;cursor:pointer;backdrop-filter:blur(10px);transition:border-color .2s,color .2s}
+.hero-scan-control svg{color:#ff852f;width:16px;height:16px;flex:none}
+.hero-scan-control:hover,.hero-scan-control[aria-pressed="true"]{border-color:#ff852f;color:#fff}
+.hero-scan-control:focus-visible{outline:2px solid #ff852f;outline-offset:4px}
+@media(max-width:600px){.hero-scan-image{background-position:62% center;filter:saturate(.8);}.hero[data-scan-active="true"] .hero-scan-image{opacity:.86}.hero{--scan-radius:108px}.hero-scan-control{right:20px;bottom:16px}}
+@media(prefers-reduced-motion:reduce){.hero-scan-image,.hero-scan-ring,.hero-scan-control{transition:none}}

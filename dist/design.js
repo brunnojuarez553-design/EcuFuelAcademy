@@ -7,7 +7,7 @@ const serviceCard=area=>`<article class="card"><div class="visual photo ${area.r
 function home(){
  const equipment=state.items.filter(p=>p.type==='tienda').slice(0,3);
  const courses=state.items.filter(p=>p.type==='academia').slice(0,3);
- return `<section class="hero"><div class="wrap"><div class="hero-copy"><div class="eyebrow">Electrónica automotriz · Formación técnica</div><h1>TECNOLOGÍA QUE <em>IMPULSA</em><br>TU TALLER.</h1><p class="desc">Domina la electrónica automotriz con herramientas profesionales, servicios de calibración y formación especializada.</p><div class="row">${btn('Explorar tienda','#tienda')}${btn('Conocer la academia','#academia',true)}</div></div></div><div class="hero-caption">Remap &amp; tuning</div></section>
+ return `<section class="hero"><div class="hero-scan-image" aria-hidden="true"></div><div class="hero-scan-ring" aria-hidden="true"></div><button type="button" class="hero-scan-control" aria-pressed="false" aria-label="Activar o desactivar la vista interna ilustrativa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5M11 7v8M7 11h8"/></svg>Vista interna</button><div class="wrap"><div class="hero-copy"><div class="eyebrow">Electrónica automotriz · Formación técnica</div><h1>TECNOLOGÍA QUE <em>IMPULSA</em><br>TU TALLER.</h1><p class="desc">Domina la electrónica automotriz con herramientas profesionales, servicios de calibración y formación especializada.</p><div class="row">${btn('Explorar tienda','#tienda')}${btn('Conocer la academia','#academia',true)}</div></div></div><div class="hero-caption">Remap &amp; tuning</div></section>
  <div class="strip"><div class="wrap">${[['shield','Respaldo profesional','Atención especializada'],['chip','Tecnología aplicada','Electrónica automotriz'],['academy','Formación online','Aprendizaje a tu ritmo']].map(x=>`<div class="strip-item">${icon(x[0])}<div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join('')}</div></div>
  <section class="section light"><div class="wrap"><div class="heading"><div><div class="eyebrow">Nuestro ecosistema</div><h2>Soluciones para profesionales</h2></div><p class="desc">Accede desde un mismo lugar a todos los recursos de ECU Fuel Academy.</p></div><div class="grid">${serviceAreas.map(serviceCard).join('')}</div></div></section>
  ${equipment.length?section('<div class="heading"><div><div class="eyebrow">Tienda</div><h2>Equipamiento destacado</h2></div>'+btn('Ver catálogo completo','#tienda',true)+'</div><div class="grid">'+equipment.map(catalogCard).join('')+'</div>'):''}
@@ -157,4 +157,41 @@ render();
     }
   });
   scan();
+})();
+
+/* Pointer-driven inspection lens, with a touch/keyboard toggle. */
+(() => {
+  const img = new Image();
+  img.src = 'assets/hero-internals.webp';
+  const setActive = (hero, active) => { hero.dataset.scanActive = String(active); };
+  const move = (hero, x, y) => {
+    hero.style.setProperty('--scan-x', x);
+    hero.style.setProperty('--scan-y', y);
+  };
+  const pin = hero => hero.querySelector('.hero-scan-control')?.getAttribute('aria-pressed') === 'true';
+  app.addEventListener('pointermove', e => {
+    const hero = e.target.closest('.hero');
+    if (!hero || e.pointerType === 'touch') return;
+    const bounds = hero.getBoundingClientRect();
+    const x = e.clientX - bounds.left, y = e.clientY - bounds.top;
+    if (x < bounds.width * .43 || e.target.closest('.hero-copy,.hero-scan-control')) {
+      if (!pin(hero)) setActive(hero, false);
+      return;
+    }
+    move(hero, x + 'px', y + 'px');
+    setActive(hero, true);
+  }, {passive:true});
+  app.addEventListener('pointerout', e => {
+    const hero = e.target.closest('.hero');
+    if (hero && !hero.contains(e.relatedTarget) && !pin(hero)) setActive(hero, false);
+  });
+  app.addEventListener('click', e => {
+    const control = e.target.closest('.hero-scan-control');
+    if (!control) return;
+    const hero = control.closest('.hero');
+    const enabled = control.getAttribute('aria-pressed') !== 'true';
+    control.setAttribute('aria-pressed', String(enabled));
+    if (enabled) move(hero, '76%', '50%');
+    setActive(hero, enabled);
+  });
 })();
