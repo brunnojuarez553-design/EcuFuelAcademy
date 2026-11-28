@@ -195,3 +195,72 @@ render();
     setActive(hero, enabled);
   });
 })();
+
+/* Storefront: uses only published products from the existing Supabase catalog. */
+(() => {
+  const previousCatalogue = catalogue, previousDetail = detail;
+  const filters = {kind:'', category:'', q:'', sort:'name', available:false};
+  const cartKey = 'ecu-fuel-cart-v1';
+  try { const saved=JSON.parse(localStorage.getItem(cartKey)||'[]'); if(Array.isArray(saved))state.cart=saved.filter(x=>typeof x==='string').slice(0,200); } catch {}
+  const persist = () => { try {localStorage.setItem(cartKey,JSON.stringify(state.cart))} catch {} };
+  const price = (p,n=1) => esc(p.currency||'USD')+' '+(Number(p.price)*n).toFixed(2);
+  const count = id => state.cart.filter(x=>x===id).length;
+  const available = p => p.kind!=='physical'||p.stock==null||Number(p.stock)>0;
+  const canAdd = p => available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
+  const status = p => p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'En stock':'Agotado';
+  const picture = p => typeof p.image_url==='string' && /^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':icon(p.icon);
+  const action = (label, name, id, extra='') => '<button type="button" class="'+(name==='add'?'btn':'btn secondary')+'" data-shop-action="'+name+'" data-shop-id="'+esc(id)+'" '+extra+'>'+label+'</button>';
+  const products = () => state.items.filter(p=>p.type==='tienda');
+  const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function card(p){
+    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+action('Ver detalles','detail',p.id)+action(icon('cart'),'add',p.id,(!canAdd(p)?'disabled ':'')+'aria-label="Agregar '+esc(p.name)+' al carrito"')+'</div></div></div></article>';
+  }
+  function filtered(){
+    const list=products().filter(p=>(!filters.kind||p.kind===filters.kind)&&(!filters.category||p.cat===filters.category)&&(!filters.available||available(p))&&norm(p.name+' '+p.desc+' '+p.cat).includes(norm(filters.q)));
+    if(filters.sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name,'es'));
+    else list.sort((a,b)=>String(a.currency).localeCompare(String(b.currency))+(a.currency===b.currency?(filters.sort==='low'?a.price-b.price:b.price-a.price):0));
+    return list;
+  }
+  const emptyStore = () => '<div class="shop-empty">'+icon('tool')+'<h3>'+ (products().length?'No encontramos coincidencias':'Estamos preparando el catálogo')+'</h3><p>'+ (products().length?'Prueba otra búsqueda o cambia los filtros.':'Los equipos y el software estarán disponibles cuando se publiquen. Mientras tanto, consulta con nuestro equipo.')+'</p>'+ (products().length?'<button class="btn secondary" data-shop-action="reset">Limpiar filtros</button>':'<a class="btn" href="'+whats+'" target="_blank" rel="noopener">Consultar por WhatsApp</a>')+'</div>';
+  const kindCard=(kind,title,desc,ico)=>'<button type="button" class="shop-kind '+(filters.kind===kind?'selected':'')+'" data-shop-action="kind" data-shop-id="'+kind+'" aria-pressed="'+(filters.kind===kind)+'"><span class="shop-kind-icon">'+icon(ico)+'</span><span><b>'+title+'</b><small>'+desc+'</small></span><span class="shop-arrow" aria-hidden="true">›</span></button>';
+  catalogue = function(type) {
+    if(type!=='tienda')return previousCatalogue(type);
+    const cats=[...new Set(products().filter(p=>!filters.kind||p.kind===filters.kind).map(p=>p.cat))].sort();
+    if(filters.category&&!cats.includes(filters.category))filters.category='';
+    return heading('Tienda profesional','Equipamiento y software','Encuentra herramientas de diagnóstico, programación y software para tu taller.')+
+      '<section class="section shop-section"><div class="wrap"><div class="shop-intro"><div><div class="eyebrow">Catálogo profesional</div><h2>Encuentra lo que necesitas</h2><p>Soluciones para electrónica y diagnóstico automotriz.</p></div><a class="btn secondary" href="#carrito">'+icon('cart')+' Ver carrito</a></div><div class="shop-kinds">'+kindCard('','Todo el catálogo','Explora todas las soluciones','chip')+kindCard('physical','Equipos y herramientas','Diagnóstico y programación','tool')+kindCard('software','Software automotriz','Soluciones digitales','code')+'</div><div class="shop-filter-panel"><label class="shop-search"><span>Buscar producto</span><input type="search" id="shop-query" placeholder="Nombre, categoría o descripción…" value="'+esc(filters.q)+'"></label><label>Categoría<select id="shop-category"><option value="">Todas las categorías</option>'+cats.map(c=>'<option '+(c===filters.category?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></label><label>Ordenar<select id="shop-sort"><option value="name" '+(filters.sort==='name'?'selected':'')+'>Nombre A–Z</option><option value="low" '+(filters.sort==='low'?'selected':'')+'>Menor precio</option><option value="high" '+(filters.sort==='high'?'selected':'')+'>Mayor precio</option></select></label><label class="shop-check"><input id="shop-available" type="checkbox" '+(filters.available?'checked':'')+'> Disponibles</label></div><div class="shop-result-bar"><span id="shop-count" aria-live="polite"></span><button class="shop-reset" data-shop-action="reset">Limpiar filtros</button></div><div class="grid shop-grid" id="shop-results"></div><div class="shop-support"><div>'+icon('shield')+'<strong>Respaldo profesional</strong><p>Consulta condiciones de garantía con nuestro equipo.</p></div><div>'+icon('tool')+'<strong>Asesoramiento técnico</strong><p>Te ayudamos a elegir el equipo correcto.</p></div><div>'+icon('mail')+'<strong>Compra asistida</strong><p>Confirma disponibilidad y entrega por WhatsApp.</p></div></div></div></section>';
+  };
+  function updateResults(){
+    const output=document.querySelector('#shop-results'), counter=document.querySelector('#shop-count');if(!output)return;
+    const rows=filtered();counter.textContent=rows.length+' '+(rows.length===1?'producto':'productos')+' encontrados';output.innerHTML=rows.length?rows.map(card).join(''):emptyStore();
+  }
+  const shopRender=render;render=function(){shopRender();updateResults();};
+  detail=function(id){
+    const p=state.items.find(x=>x.id===id);if(!p)return;
+    if(p.type!=='tienda')return previousDetail(id);
+    const m=document.querySelector('#modal');m.classList.add('shop-modal');
+    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+action('Agregar al carrito','add',p.id,!canAdd(p)?'disabled':'')+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, quisiera consultar por '+p.name)+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
+  };
+  document.querySelector('#modal').addEventListener('close',()=>document.querySelector('#modal').classList.remove('shop-modal'));
+  add=function(id){
+    const p=state.items.find(x=>x.id===id);if(!p||!canAdd(p)){toast('No hay más unidades disponibles para este artículo.');return}
+    state.cart.push(id);persist();update();const m=document.querySelector('#modal');if(m.open)m.close();updateResults();toast('Producto agregado al carrito.');
+  };
+  const grouped=()=>[...new Set(state.cart)].map(id=>({id,p:state.items.find(x=>x.id===id),qty:count(id)}));
+  const totals=rows=>{const t={};rows.forEach(({p,qty})=>{if(p)t[p.currency||'USD']=(t[p.currency||'USD']||0)+Number(p.price)*qty});return Object.entries(t)};
+  const valid=rows=>rows.length&&rows.every(({p,qty})=>p&&available(p)&&(p.kind==='physical'?(p.stock==null||qty<=Number(p.stock)):qty===1));
+  function quoteLink(rows){
+    const message=['Hola, quisiera consultar la compra de estos artículos de ECU Fuel Academy:',...rows.map(({p,qty})=>qty+' × '+p.name+' — '+String(p.currency||'USD')+' '+(Number(p.price)*qty).toFixed(2)),'Total referencial: '+totals(rows).map(([c,n])=>c+' '+n.toFixed(2)).join(' / '),'¿Podrían confirmar disponibilidad, envío y forma de pago?'].join('\n');return whats+'?text='+encodeURIComponent(message);
+  }
+  cart=function(){
+    const rows=grouped();
+    return heading('Tienda','Mi carrito','Revisa tus artículos y coordina el pedido con nuestro equipo.')+section(rows.length?'<div class="shop-cart"><div class="shop-cart-list">'+rows.map(({id,p,qty})=>'<article class="shop-cart-item"><div class="shop-thumb">'+(p?picture(p):icon('tool'))+'</div><div class="shop-cart-name"><span class="tag">'+esc(p?.cat||'No disponible')+'</span><h3>'+esc(p?.name||'Artículo no disponible')+'</h3><small>'+esc(p?status(p):'Retira este artículo para continuar')+'</small></div><div class="shop-quantity"><button data-shop-action="minus" data-shop-id="'+esc(id)+'" aria-label="Reducir cantidad">−</button><b>'+qty+'</b><button data-shop-action="add" data-shop-id="'+esc(id)+'" aria-label="Aumentar cantidad" '+(!p||!canAdd(p)?'disabled':'')+'>+</button></div><div class="shop-cart-price">'+(p?price(p,qty):'—')+'<button data-shop-action="remove" data-shop-id="'+esc(id)+'">Quitar</button></div></article>').join('')+'</div><aside class="shop-summary"><div class="eyebrow">Resumen</div><h2>Tu selección</h2><p>'+state.cart.length+' artículos</p>'+totals(rows).map(([c,n])=>'<div class="shop-total"><span>Total '+esc(c)+'</span><strong>'+esc(c)+' '+n.toFixed(2)+'</strong></div>').join('')+(valid(rows)?'<a class="btn" href="'+esc(quoteLink(rows))+'" target="_blank" rel="noopener">Consultar compra por WhatsApp</a>':'<p class="shop-cart-warning">Revisa los artículos no disponibles antes de continuar.</p>')+'<p class="shop-summary-note">Los importes son referenciales. No se realiza ningún cobro ni se registra un pedido hasta confirmar las condiciones con el equipo.</p>'+btn('Seguir explorando','#tienda',true)+'</aside></div>':'<div class="shop-empty">'+icon('cart')+'<h3>Tu carrito está vacío</h3><p>Agrega los productos que te interesan desde el catálogo.</p>'+btn('Explorar tienda','#tienda')+'</div>');
+  };
+  removeCart=function(i){state.cart.splice(i,1);persist();render()};
+  document.addEventListener('input',e=>{if(e.target.id==='shop-query'){filters.q=e.target.value;updateResults()}});
+  document.addEventListener('change',e=>{const key={'shop-category':'category','shop-sort':'sort','shop-available':'available'}[e.target.id];if(key){filters[key]=key==='available'?e.target.checked:e.target.value;updateResults()}});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-shop-action]');if(!b)return;const name=b.dataset.shopAction,id=b.dataset.shopId;
+    if(name==='detail')detail(id);else if(name==='add'){add(id);if(location.hash==='#carrito')render()}else if(name==='minus'){const i=state.cart.indexOf(id);if(i>=0)removeCart(i)}else if(name==='remove'){state.cart=state.cart.filter(x=>x!==id);persist();render()}else if(name==='kind'){filters.kind=id;filters.category='';render()}else if(name==='reset'){Object.assign(filters,{kind:'',category:'',q:'',sort:'name',available:false});render()}
+  });
+  render();
+})();
