@@ -3,18 +3,22 @@
 #ecu-intro[hidden]{display:none}
 #ecu-intro.is-leaving{opacity:0;pointer-events:none}
 .intro-crest{position:relative;width:min(78vw,48vh,410px);animation:crest-arrive .85s cubic-bezier(.16,1,.3,1) both}
+.intro-floating{position:relative;animation:crest-hover 2.25s ease-in-out both}
+.intro-wheel{position:absolute;left:44.6565%;top:37.7083%;width:9.9237%;height:auto;display:block;border-radius:50%;overflow:hidden;animation:turbo-start 2.25s cubic-bezier(.58,.02,.89,.68) both}
+@keyframes turbo-start{from{transform:rotate(0)}to{transform:rotate(3turn)}}
+@keyframes crest-hover{0%,100%{transform:translateY(2px)}48%{transform:translateY(-7px)}}
 .intro-crest img{display:block;width:100%;height:auto}
-.intro-crest::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 39%,rgba(255,224,181,.38) 49%,transparent 59%) 150% 0/280% 100% no-repeat;-webkit-mask:url(assets/logo-transparent.png) center/contain no-repeat;mask:url(assets/logo-transparent.png) center/contain no-repeat;animation:crest-light .85s .52s ease-in-out both}
+.intro-floating::after{content:"";position:absolute;inset:0;background:linear-gradient(112deg,transparent 39%,rgba(255,224,181,.38) 49%,transparent 59%) 150% 0/280% 100% no-repeat;-webkit-mask:url(assets/logo-transparent.png) center/contain no-repeat;mask:url(assets/logo-transparent.png) center/contain no-repeat;animation:crest-light .85s .52s ease-in-out both}
 .intro-line{width:min(31vw,144px);height:2px;background:#36404b;border-radius:2px;overflow:hidden}
-.intro-line::after{content:"";display:block;height:100%;background:linear-gradient(90deg,#d95212,#ff9c52);transform-origin:left;animation:crest-load 1.65s ease-in-out both}
+.intro-line::after{content:"";display:block;height:100%;background:linear-gradient(90deg,#d95212,#ff9c52);transform-origin:left;animation:crest-load 2.25s ease-in-out both}
 @keyframes crest-arrive{from{opacity:0;transform:translateY(7px) scale(.95)}to{opacity:1;transform:none}}
 @keyframes crest-light{from{background-position:150% 0}to{background-position:-50% 0}}
 @keyframes crest-load{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 html.ecu-intro-open{overflow:hidden}
-</style></head><body><div id="ecu-intro" hidden role="status" aria-label="Cargando ECU Fuel Academy"><div class="intro-crest"><img src="assets/logo-transparent.png" alt="" width="1310" height="1200" fetchpriority="high"></div><div class="intro-line" aria-hidden="true"></div></div><script>
+</style></head><body><div id="ecu-intro" hidden role="status" aria-label="Cargando ECU Fuel Academy"><div class="intro-crest"><div class="intro-floating"><img src="assets/logo-transparent.png" alt="" width="1310" height="1200" fetchpriority="high"><svg class="intro-wheel" viewBox="585 452.5 130 130" aria-hidden="true"><image href="assets/logo-transparent.png" width="1310" height="1200"/></svg></div></div><div class="intro-line" aria-hidden="true"></div></div><script>
 (() => {
   const intro = document.getElementById('ecu-intro');
-  const key = 'ecu-crest-intro-v1';
+  const key = 'ecu-turbo-intro-v1';
   let seen = false;
   try { seen = sessionStorage.getItem(key) === '1'; } catch {}
   if (seen || !['', '#inicio'].includes(location.hash) || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) {
@@ -32,7 +36,7 @@ html.ecu-intro-open{overflow:hidden}
     try { sessionStorage.setItem(key, '1'); } catch {}
     intro.hidden = false;
     document.documentElement.classList.add('ecu-intro-open');
-    setTimeout(close, 1700);
+    setTimeout(close, 2300);
   }
   if (logo.complete) show();
   else logo.addEventListener('load', show, {once:true});
