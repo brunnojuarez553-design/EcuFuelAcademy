@@ -7,7 +7,7 @@ const serviceCard=area=>`<article class="card"><div class="visual photo ${area.r
 function home(){
  const equipment=state.items.filter(p=>p.type==='tienda').slice(0,3);
  const courses=state.items.filter(p=>p.type==='academia').slice(0,3);
- return `<section class="hero"><div class="hero-scan-image" aria-hidden="true"></div><div class="hero-scan-ring" aria-hidden="true"></div><button type="button" class="hero-scan-control" aria-pressed="false" aria-label="Activar o desactivar la vista interna ilustrativa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5M11 7v8M7 11h8"/></svg>Vista interna</button><div class="wrap"><div class="hero-copy"><div class="eyebrow">Electrónica automotriz · Capacitación técnica</div><h1>TECNOLOGÍA QUE <em>IMPULSA</em><br>TU TALLER.</h1><p class="desc">Domina la electrónica automotriz con herramientas profesionales, servicios de calibración y capacitación especializada.</p><div class="row">${btn('Explorar tienda','#tienda')}${btn('Conocer la academia','#academia',true)}</div></div></div><div class="hero-caption">Reprogramación y calibración</div></section>
+ return `<section class="hero"><div class="hero-scan-image" aria-hidden="true"></div><div class="hero-scan-ring" aria-hidden="true"></div><button type="button" class="hero-scan-control" style="opacity:0;pointer-events:none" onfocus="this.style.opacity=1" onblur="this.style.opacity=0" aria-pressed="false" aria-label="Activar o desactivar la vista interna ilustrativa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 5 5M11 7v8M7 11h8"/></svg>Vista interna</button><div class="wrap"><div class="hero-copy"><div class="eyebrow">Electrónica automotriz · Capacitación técnica</div><h1>TECNOLOGÍA QUE <em>IMPULSA</em><br>TU TALLER.</h1><p class="desc">Domina la electrónica automotriz con herramientas profesionales, servicios de calibración y capacitación especializada.</p><div class="row">${btn('Explorar tienda','#tienda')}${btn('Conocer la academia','#academia',true)}</div></div></div><div class="hero-caption">Reprogramación y calibración</div></section>
  <div class="strip"><div class="wrap">${[['shield','Respaldo profesional','Atención especializada'],['chip','Tecnología aplicada','Electrónica automotriz'],['academy','Capacitación en línea','Aprendizaje a tu ritmo']].map(x=>`<div class="strip-item">${icon(x[0])}<div><b>${x[1]}</b><small>${x[2]}</small></div></div>`).join('')}</div></div>
  <section class="section light"><div class="wrap"><div class="heading"><div><div class="eyebrow">Nuestro ecosistema</div><h2>Soluciones para profesionales</h2></div><p class="desc">Encuentra en un solo lugar a todos los recursos de ECU Fuel Academy.</p></div><div class="grid">${serviceAreas.map(serviceCard).join('')}</div></div></section>
  ${equipment.length?section('<div class="heading"><div><div class="eyebrow">Tienda</div><h2>Equipamiento destacado</h2></div>'+btn('Ver catálogo completo','#tienda',true)+'</div><div class="grid">'+equipment.map(catalogCard).join('')+'</div>'):''}
@@ -187,11 +187,14 @@ render();
   });
   app.addEventListener('click', e => {
     const control = e.target.closest('.hero-scan-control');
-    if (!control) return;
-    const hero = control.closest('.hero');
-    const enabled = control.getAttribute('aria-pressed') !== 'true';
-    control.setAttribute('aria-pressed', String(enabled));
-    if (enabled) move(hero, '76%', '50%');
+    const hero = e.target.closest('.hero');
+    if (!hero || (!control && e.target.closest('a,button,input,select,textarea'))) return;
+    const bounds = hero.getBoundingClientRect();
+    const x = e.clientX - bounds.left, y = e.clientY - bounds.top;
+    if (!control && (x < bounds.width * .43 || y < bounds.height * .07 || y > bounds.height * .9)) return;
+    const enabled = !pin(hero);
+    hero.querySelector('.hero-scan-control').setAttribute('aria-pressed', String(enabled));
+    if (enabled) move(hero, control ? '76%' : x + 'px', control ? '50%' : y + 'px');
     setActive(hero, enabled);
   });
 })();
