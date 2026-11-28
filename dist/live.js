@@ -35,4 +35,4 @@ async function saveRequest(e,id){e.preventDefault();const d=Object.fromEntries(n
 const originalRender=render;render=function(){originalRender();if(catalogError&&['inicio','tienda','calibraciones','academia'].includes(location.hash.slice(1)||'inicio'))app.insertAdjacentHTML('afterbegin',notice(esc(catalogError)));const results=document.querySelector('#results');if(results&&!results.children.length)results.innerHTML=empty('Próximamente se publicarán nuevos productos y cursos.');};
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);if(location.hash==='#admin'&&state.admin)loadAdmin()});
 db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;location.hash='cuenta'}setTimeout(()=>syncUser(session),0)});
-render();
+// Initial rendering is performed by design.js after the final home template is defined.
