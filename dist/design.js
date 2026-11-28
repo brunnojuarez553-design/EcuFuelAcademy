@@ -264,3 +264,65 @@ render();
   });
   render();
 })();
+
+/* Technical request center — existing request records, no public file uploads. */
+(() => {
+ const previousCatalogue= catalogue;
+ const steps=['received','reviewing','quoted','accepted','processing','delivered'];
+ const label=s=>statuses[s]||'Pendiente';
+ const date=s=>{if(!s)return '—';const d=new Date(s);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('es-VE',{day:'2-digit',month:'short',year:'numeric'})};
+ const ref=r=>String(r.id).slice(0,8).toUpperCase();
+ const vehicle=r=>[r.vehicle_make,r.vehicle_model,r.vehicle_year].filter(Boolean).join(' ');
+ const quote=r=>r.quote_amount==null?'Por definir':esc(r.quote_currency||'USD')+' '+Number(r.quote_amount).toFixed(2);
+ const progress=r=>r.status==='cancelled'?'<div class="tech-cancel">Solicitud cancelada</div>':'<div class="tech-progress">'+steps.map((s,i)=>'<div class="tech-step '+(i<=steps.indexOf(r.status)?'done':'')+'"><span>'+ (i<steps.indexOf(r.status)?'✓':i+1)+'</span><small>'+label(s)+'</small></div>').join('')+'</div>';
+ const textField=(title,name,attrs='')=>'<label class="field">'+title+'<input name="'+name+'" '+attrs+'></label>';
+ const card=(iconName,title,desc)=>'<article class="tech-info-card">'+icon(iconName)+'<h3>'+title+'</h3><p>'+desc+'</p></article>';
+ catalogue=function(type){
+  if(type!=='calibraciones')return previousCatalogue(type);
+  const items=state.items.filter(p=>p.type==='calibraciones'),cats=[...new Set(items.map(p=>p.cat))];
+  return heading('Centro de calibraciones','Servicios de calibración','Solicita una evaluación técnica, consulta el catálogo y sigue el estado de tu trabajo.')+
+  section('<div class="tech-overview"><div><div class="eyebrow">Servicio personalizado</div><h2>Un proceso claro, de principio a fin.</h2><p>Envía los datos de tu vehículo y describe el servicio que necesitas. Nuestro equipo revisará cada solicitud y te enviará un presupuesto.</p><div class="row">'+btn('Nueva solicitud','#solicitud')+'<button type="button" class="btn secondary" data-tech-action="my">Mis solicitudes</button></div></div><div class="tech-overview-image"></div></div><div class="tech-info-grid">'+card('file','01 · Solicita','Completa los datos del vehículo y tu consulta.')+card('shield','02 · Evalúa','Recibe una respuesta y presupuesto del equipo.')+card('chip','03 · Sigue el trabajo','Consulta el estado desde tu área privada.')+'</div><div class="heading"><div><div class="eyebrow">Catálogo técnico</div><h2>Archivos y servicios publicados</h2><p class="muted">'+items.length+' resultados</p></div></div><div class="filters"><input class="search" id="search" aria-label="Buscar archivos y servicios" placeholder="Buscar archivos y servicios…" oninput="filterItems(\'calibraciones\')"><select id="category" aria-label="Filtrar por categoría" onchange="filterItems(\'calibraciones\')"><option value="">Todas las categorías</option>'+cats.map(c=>'<option>'+esc(c)+'</option>').join('')+'</select></div><div id="results" class="grid">'+items.map(catalogCard).join('')+'</div>');
+ };
+ requestPage=function(){
+  const h=heading('Centro de calibraciones','Nueva solicitud técnica','Completa los datos para que nuestro equipo pueda evaluar tu consulta.');
+  if(authBusy)return h+section(empty('Cargando sesión…'));
+  if(!user)return h+section('<div class="tech-login"><div class="tech-login-icon">'+icon('shield')+'</div><h2>Accede a tu área privada</h2><p>Inicia sesión o crea tu cuenta para enviar solicitudes, recibir presupuestos y consultar el estado de cada trabajo.</p><div class="row">'+btn('Iniciar sesión','#cuenta')+btn('Volver a calibraciones','#calibraciones',true)+'</div></div>');
+  return h+section('<div class="tech-form-layout"><form class="formbox tech-form" onsubmit="sendRequest(event)"><div class="tech-form-heading"><span>01</span><div><h2>Datos del vehículo</h2><p>Identifica el vehículo para la evaluación.</p></div></div><div class="formgrid">'+textField('Marca *','marca','required maxlength="100" placeholder="Ej. marca del vehículo"')+textField('Modelo *','modelo','required maxlength="100"')+textField('Año','anio','type="number" min="1900" max="2100" step="1"')+textField('Motor','motor','maxlength="100"')+textField('Identificación de ECU','ecu','maxlength="120"')+'</div><div class="tech-form-heading"><span>02</span><div><h2>Consulta técnica</h2><p>Describe lo que necesitas para que podamos evaluarlo.</p></div></div><label class="field">Descripción del trabajo *<textarea name="detalle" rows="6" minlength="10" maxlength="3000" required placeholder="Describe tu consulta, síntomas o servicio solicitado…"></textarea></label><div class="tech-file-placeholder">'+icon('file')+'<div><b>Archivos de la solicitud</b><p>La carga privada de archivos estará disponible cuando se habilite el almacenamiento. Por ahora, coordina la entrega con nuestro equipo.</p></div></div><p class="tech-form-error" role="alert" hidden></p><div class="row"><button class="btn" type="submit">Enviar solicitud</button>'+btn('Cancelar','#calibraciones',true)+'</div></form><aside class="tech-aside"><div class="eyebrow">Tu solicitud</div><h2>Qué sucede después</h2>'+['Recibimos tus datos.','Evaluamos el trabajo.','Te comunicamos el presupuesto.','Actualizamos el estado de tu solicitud.'].map((s,i)=>'<div class="tech-aside-step"><b>0'+(i+1)+'</b><span>'+s+'</span></div>').join('')+'<p>Al enviar no se realiza ningún cobro. El servicio queda sujeto a evaluación y confirmación.</p></aside></div>');
+ };
+ sendRequest=async function(e){
+  e.preventDefault();const form=e.target;if(!user||form.dataset.sending==='true')return;
+  const d=Object.fromEntries(new FormData(form)),b=form.querySelector('button[type=submit]'),errorText=form.querySelector('.tech-form-error');
+  const val=k=>String(d[k]||'').trim();const year=val('anio')?Number(val('anio')):null;
+  const fail=msg=>{errorText.hidden=false;errorText.textContent=msg};
+  if(!val('marca')||!val('modelo')||val('detalle').length<10||(year!==null&&(!Number.isInteger(year)||year<1900||year>2100))){fail('Revisa los datos obligatorios y el año del vehículo.');return}
+  form.dataset.sending='true';b.disabled=true;b.textContent='Enviando…';errorText.hidden=true;
+  try{
+   const {data,error}=await db.from('technical_requests').insert({user_id:user.id,vehicle_make:val('marca'),vehicle_model:val('modelo'),vehicle_year:year,engine:val('motor')||null,ecu:val('ecu')||null,description:val('detalle')}).select('*').single();
+   if(error)throw error;
+   state.requests=[data,...state.requests.filter(r=>r.id!==data.id)];accountTab='solicitudes';location.hash='cuenta';toast('Solicitud registrada correctamente.');
+  }catch(err){fail('No pudimos registrar la solicitud. Revisa tu conexión e inténtalo de nuevo.');form.dataset.sending='false';b.disabled=false;b.textContent='Enviar solicitud'}
+ };
+ requestsTable=function(isAdmin=false){
+  const rows=[...(isAdmin?adminRequests:state.requests)].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
+  if(isAdmin)return '<div class="tech-admin-head"><h3>Solicitudes técnicas</h3><input type="search" id="tech-admin-search" placeholder="Buscar referencia, vehículo o estado" aria-label="Buscar solicitudes"></div><div class="tablebox"><table><thead><tr><th>Referencia</th><th>Vehículo</th><th>Estado</th><th>Presupuesto</th><th>Fecha</th><th>Acción</th></tr></thead><tbody>'+rows.map(r=>'<tr data-tech-record><td>#'+esc(ref(r))+'</td><td>'+esc(vehicle(r))+'</td><td><span class="tech-badge">'+esc(label(r.status))+'</span></td><td>'+quote(r)+'</td><td>'+esc(date(r.created_at))+'</td><td><button class="tab" data-tech-action="manage" data-tech-id="'+esc(r.id)+'">Gestionar</button></td></tr>').join('')+'</tbody></table>'+(!rows.length?empty('Todavía no hay solicitudes técnicas.'):'')+'</div>';
+  return '<div class="tech-account-head"><div><h3>Mis solicitudes</h3><p class="muted">Consulta las novedades de cada trabajo.</p></div>'+btn('Nueva solicitud','#solicitud')+'</div>'+(rows.length?'<div class="tech-request-list">'+rows.map(r=>'<article class="tech-request-card"><div class="tech-request-title"><div><small>Solicitud #'+esc(ref(r))+' · '+esc(date(r.created_at))+'</small><h3>'+esc(vehicle(r))+'</h3></div><span class="tech-badge">'+esc(label(r.status))+'</span></div>'+progress(r)+'<div class="tech-request-bottom"><div><small>Presupuesto</small><strong>'+quote(r)+'</strong></div><button class="btn secondary" data-tech-action="view" data-tech-id="'+esc(r.id)+'">Ver detalle</button></div></article>').join('')+'</div>':empty('Todavía no tienes solicitudes técnicas.'));
+ };
+ function showRequest(r){
+  const m=document.querySelector('#modal');
+  m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="eyebrow">Solicitud #'+esc(ref(r))+'</div><h2>'+esc(vehicle(r))+'</h2><span class="tech-badge">'+esc(label(r.status))+'</span><p class="muted">Motor: '+esc(r.engine||'No informado')+' · ECU: '+esc(r.ecu||'No informada')+'</p><h3>Descripción</h3><p class="tech-modal-description">'+esc(r.description)+'</p><h3>Presupuesto: '+quote(r)+'</h3><p class="muted">Actualizada: '+esc(date(r.updated_at))+'</p><a class="btn" href="'+whats+'?text='+encodeURIComponent('Hola, quisiera consultar sobre mi solicitud #'+ref(r))+'" target="_blank" rel="noopener">Consultar por WhatsApp</a>';m.showModal();
+ }
+ editRequest=function(id){
+  if(!state.admin)return;const r=adminRequests.find(x=>x.id===id);if(!r)return;
+  const m=document.querySelector('#modal');
+  m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="eyebrow">Solicitud #'+esc(ref(r))+'</div><h2>'+esc(vehicle(r))+'</h2><p class="muted">Motor: '+esc(r.engine||'—')+' · ECU: '+esc(r.ecu||'—')+'</p><p class="tech-modal-description">'+esc(r.description)+'</p><form onsubmit="saveRequest(event,\''+esc(r.id)+'\')"><label class="field">Estado<select name="status">'+[...steps,'cancelled'].map(s=>'<option value="'+s+'" '+(s===r.status?'selected':'')+'>'+label(s)+'</option>').join('')+'</select></label><div class="formgrid"><label class="field">Presupuesto<input name="quote" type="number" min="0" step=".01" value="'+esc(r.quote_amount??'')+'"></label><label class="field">Moneda<input name="currency" pattern="[A-Z]{3}" maxlength="3" value="'+esc(r.quote_currency||'USD')+'" required></label></div><button class="btn" type="submit">Guardar cambios</button></form>';m.showModal();
+ };
+ saveRequest=async function(e,id){
+  e.preventDefault();if(!state.admin||!adminRequests.some(r=>r.id===id))return;const form=e.target,b=form.querySelector('button[type=submit]');if(b.disabled)return;const d=Object.fromEntries(new FormData(form));if(![...steps,'cancelled'].includes(d.status))return;
+  const amount=d.quote===''?null:Number(d.quote);if(amount!==null&&(!Number.isFinite(amount)||amount<0))return;if(d.status==='quoted'&&amount===null){toast('Ingresa el presupuesto antes de marcar como presupuestada.');return}
+  b.disabled=true;
+  try{const {error}=await db.from('technical_requests').update({status:d.status,quote_amount:amount,quote_currency:d.currency,updated_at:new Date().toISOString()}).eq('id',id).select('id').single();if(error)throw error;document.querySelector('#modal').close();await loadAdmin(true);toast('Solicitud actualizada.')}catch(err){b.disabled=false;toast('No pudimos actualizar la solicitud.')}
+ };
+ document.addEventListener('click',e=>{const el=e.target.closest('[data-tech-action]');if(!el)return;const action=el.dataset.techAction,id=el.dataset.techId;if(action==='my'){accountTab='solicitudes';location.hash='cuenta'}else if(action==='view'){const r=state.requests.find(x=>x.id===id);if(r)showRequest(r)}else if(action==='manage')editRequest(id)});
+ document.addEventListener('input',e=>{if(e.target.id==='tech-admin-search'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-tech-record]').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(q))}});
+ render();
+})();
