@@ -41,6 +41,120 @@ render=function(){
   if(tabs){const layout=document.createElement('div');layout.className='workspace-layout';tabs.before(layout);const content=document.createElement('div');content.className='workspace-content';while(tabs.nextSibling)content.append(tabs.nextSibling);layout.append(tabs,content);const metrics=route==='cuenta'?[['cart',state.orders.length,'Compras'],['academy',state.enrollments.length,'Cursos'],['file',state.requests.length,'Solicitudes']]:[['tool',adminItems.length,'Productos'],['chip',adminItems.filter(p=>p.active).length,'Publicados'],['academy',adminItems.filter(p=>p.kind==='course').length,'Cursos']];const summary=document.createElement('div');summary.className='workspace-summary';summary.innerHTML=metrics.map(m=>'<div class="metric">'+icon(m[0])+'<strong>'+m[1]+'</strong><span>'+m[2]+'</span></div>').join('');layout.before(summary)}
  }
  app.querySelectorAll('.empty').forEach(el=>{if(!el.querySelector('svg'))el.insertAdjacentHTML('afterbegin',icon(route==='cuenta'||route==='admin'?'shield':route==='carrito'?'cart':'file'))});
- app.querySelectorAll('.section .card').forEach((el,i)=>{el.classList.add('reveal');el.style.animationDelay=Math.min(i*70,210)+'ms'});
+
 };
 render();
+
+/* Reveal each visible block once, independently of asynchronous page rendering. */
+(() => {
+  if (!('IntersectionObserver' in window) ||
+      !('MutationObserver' in window) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const selector = [
+    '.hero-copy > .eyebrow', '.hero-copy > h1', '.hero-copy > p', '.hero-copy > .row > *',
+    '.hero-caption', '.strip-item', '.pagehead .eyebrow', '.pagehead h1', '.pagehead .desc',
+    '.heading > *', '.card', '.workflow-item', '.banner > *', '.feature-block > *',
+    '.filters', '.empty', '.auth-layout > *', '.split > *', '.formbox', '.details',
+    '.metric', '.workspace-layout > .tabs', '.admin-toolbar', '.admin-course-head',
+    '.admin-module', '.tablebox'
+  ].join(',');
+  const seen = new Set();
+  const tracked = new WeakMap();
+  const observing = new Set();
+  let route = location.hash || '#inicio';
+  let queued = false;
+
+  const reveal = el => {
+    if (el.dataset.scrollReveal !== 'pending') return;
+    const key = tracked.get(el);
+    if (key) seen.add(key);
+    observer.unobserve(el);
+    observing.delete(el);
+    el.dataset.scrollReveal = 'entering';
+  };
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) reveal(entry.target);
+    });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.035 });
+
+  const scan = () => {
+    queued = false;
+    const nextRoute = location.hash || '#inicio';
+    if (route !== nextRoute) {
+      route = nextRoute;
+      seen.clear();
+      observer.disconnect();
+      observing.clear();
+    }
+    for (const el of observing) {
+      if (!app.contains(el)) {
+        observer.unobserve(el);
+        observing.delete(el);
+      }
+    }
+    const candidates = Array.from(app.querySelectorAll(selector));
+    const candidateSet = new Set(candidates);
+    const blocks = candidates.filter(el => {
+      for (let p = el.parentElement; p && p !== app; p = p.parentElement) {
+        if (candidateSet.has(p)) return false;
+      }
+      return true;
+    });
+    const repeats = new Map();
+    blocks.forEach((el, index) => {
+      const label = el.querySelector('h1,h2,h3,h4')?.textContent ||
+        el.getAttribute('aria-label') || el.textContent;
+      const signature = el.tagName + ':' + el.className + ':' +
+        String(label || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+      const occurrence = repeats.get(signature) || 0;
+      repeats.set(signature, occurrence + 1);
+      const key = route + ':' + signature + ':' + occurrence;
+
+      if (el.dataset.scrollReveal) return;
+      tracked.set(el, key);
+      if (seen.has(key)) {
+        el.dataset.scrollReveal = 'shown';
+        return;
+      }
+      el.style.setProperty('--scroll-direction', index % 2 ? '1' : '-1');
+      const siblingIndex = Array.prototype.indexOf.call(el.parentElement.children, el);
+      el.style.setProperty('--scroll-delay', Math.min(siblingIndex % 3, 2) * 85 + 'ms');
+      const bounds = el.getBoundingClientRect();
+      // Existing content above the viewport stays visible after live-data updates.
+      if (bounds.bottom < 0) {
+        seen.add(key);
+        el.dataset.scrollReveal = 'shown';
+        return;
+      }
+      el.dataset.scrollReveal = 'pending';
+      observing.add(el);
+      observer.observe(el);
+    });
+  };
+  const schedule = () => {
+    if (!queued) {
+      queued = true;
+      queueMicrotask(scan);
+    }
+  };
+  new MutationObserver(schedule).observe(app, { childList: true, subtree: true });
+  window.addEventListener('hashchange', schedule);
+  app.addEventListener('animationend', event => {
+    if (event.animationName === 'ecu-scroll-enter' && event.target.dataset.scrollReveal === 'entering') {
+      event.target.dataset.scrollReveal = 'shown';
+    }
+  });
+  app.addEventListener('focusin', event => {
+    const el = event.target.closest('[data-scroll-reveal="pending"]');
+    if (el) {
+      const key = tracked.get(el);
+      if (key) seen.add(key);
+      observer.unobserve(el);
+      observing.delete(el);
+      el.dataset.scrollReveal = 'shown';
+    }
+  });
+  scan();
+})();
