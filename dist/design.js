@@ -505,7 +505,10 @@ render();
   const serviceRoute='servicio-calibracion/';
   function solutionPanel(){
     return '<section id="vehicle-solutions" style="margin-block:0 26px"><div class="heading"><div><h2>Soluciones de calibración</h2><p>Elige el servicio que necesitas.</p></div></div>'+
-      '<div class="shop-kinds">'+services.map(service=>'<a class="shop-kind" href="#'+serviceRoute+slug(service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><strong>'+esc(service)+'</strong></a>').join('')+'</div></section>';
+      '<div class="shop-kinds calibration-service-grid">'+services.map(service=>{
+        const key=slug(service);
+        return '<a class="shop-kind calibration-service-card" href="#'+serviceRoute+key+'"><img src="assets/calibration-services/'+key+'.webp" width="437" height="437" alt="" loading="lazy" decoding="async"><strong>'+esc(service)+'</strong></a>';
+      }).join('')+'</div></section>';
   }
   function solutionDetail(){
     return '<div data-vehicle-solution-detail><div class="heading"><div><h2>Selecciona tu vehículo</h2><p>Elige una marca y un modelo para consultar las soluciones disponibles.</p></div></div>'+
@@ -601,6 +604,9 @@ render();
   const normalize = value => value.toLowerCase().replace(/[^a-z0-9]/g,'');
   const style = document.createElement('style');
   style.textContent = `
+    .calibration-service-grid .calibration-service-card{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;padding:0;gap:0}
+    .calibration-service-card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--panel)}
+    .calibration-service-card strong{padding:16px 18px}
     .stage-simulator{margin:20px 0;padding:clamp(16px,3vw,28px);border-radius:14px;background:var(--panel);color:var(--white)}
     .stage-simulator .field,.stage-simulator p,.stage-metrics small{color:var(--steel)}
     .stage-simulator svg{display:block;width:100%;max-width:620px;margin:12px auto 0;overflow:visible}
