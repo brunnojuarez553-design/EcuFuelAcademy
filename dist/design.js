@@ -465,6 +465,7 @@ render();
   const br = 'https://www.br-performance.com/brp-barcelona/chiptuning/1-vehiculos/';
   // Peak power pairs retain the units used by the linked calibration provider.
   const stageReferences = [
+    ['Toyota','GR Yaris','1.6 Turbo · versión europea de 261 HP',261,300,'HP','https://mcchip-dkr.com/en/news/chiptuning/performance-upgrade-gr-yaris-stage-1'],
     ['Toyota','Hilux','VIII 2.8 D · 2020–2025',204,230,'CV',br+'53-toyota/6865-hilux/11305-viii-facelift-06-2020-2025/12257-2-8d/'],
     ['Toyota','4Runner','4.0 V6 1GR-FE · versión de 245 HP',245,275,'HP','https://jvkpro.lv/en/services/stage1/toyota/4runner/4-0-v6-245hp'],
     ['Toyota','Fortuner','2.8 diésel · versión 2015',177,206,'HP','https://ecufiles.com/chip-tuning/solutions/stage-1/toyota/fortuner/'],
@@ -531,7 +532,7 @@ render();
     const y=power=>166-137*power/maxPower;
     const points=peak=>powerShape.map((fraction,i)=>x(i/(powerShape.length-1))+','+y(peak*fraction));
     const stock=points(original), stage=points(tuned);
-    const sourceName=new URL(source).hostname.replace(/^www\./,'');
+    const sourceName=source&&new URL(source).hostname.replace(/^www\./,'');
     return '<div class="stage-metrics"><div><small>Original</small><strong>'+n(original)+' '+unit+'</strong></div>'+
       '<div><small>Con Stage 1</small><strong>'+n(tuned)+' '+unit+'</strong></div>'+
       '<div class="stage-gain"><small>Ganancia de potencia pico</small><strong>+'+n(increase)+' '+unit+' · +'+n(percentage)+' %</strong></div></div>'+
@@ -545,8 +546,29 @@ render();
       '<polygon class="stage-band" points="'+[...stock,...stage.slice().reverse()].join(' ')+'"/>'+
       '<polyline class="stage-curve stage-original" pathLength="1" points="'+stock.join(' ')+'"/>'+
       '<polyline class="stage-curve" pathLength="1" points="'+stage.join(' ')+'"/></svg>'+
-      '<p class="stage-source">Picos de potencia publicados. Las curvas ilustran la diferencia a lo largo de un régimen relativo y no corresponden a una medición en banco por RPM. <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.</p>';
+      '<p class="stage-source">'+(source?'Picos de potencia publicados. ':'Resultado calculado con los valores que ingreses. ')+
+      'Curvas ilustrativas sobre un régimen relativo.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.':'')+'</p>';
   }
+  const manualScenario={original:'150',gain:'15'};
+  function manualStageGraph(){
+    const original=Number(manualScenario.original), gain=Number(manualScenario.gain);
+    if(!manualScenario.original||!manualScenario.gain||!Number.isFinite(original)||!Number.isFinite(gain)||
+       original<1||original>3000||gain<0||gain>100)return '<p>Ingresa entre 1 y 3.000 HP y una ganancia entre 0 y 100 %.</p>';
+    return stageGraph([null,null,null,original,original*(1+gain/100),'HP',null]);
+  }
+  function manualStagePanel(){
+    return '<p><strong>Simulación manual.</strong> Los valores iniciales son ejemplos. Ingresa la potencia original y el porcentaje que quieras simular para este motor.</p>'+
+      '<div class="formgrid"><label class="field">Potencia original (HP)<input type="number" min="1" max="3000" step="any" data-manual-stage="original" value="'+esc(manualScenario.original)+'"></label>'+
+      '<label class="field">Ganancia a simular (%)<input type="number" min="0" max="100" step="any" data-manual-stage="gain" value="'+esc(manualScenario.gain)+'"></label></div>'+
+      '<div data-stage-graph aria-live="polite">'+manualStageGraph()+'</div>';
+  }
+  app.addEventListener('input',event=>{
+    const field=event.target.closest('[data-manual-stage]');
+    if(!field)return;
+    manualScenario[field.dataset.manualStage]=field.value;
+    field.closest('.stage-simulator').querySelector('[data-stage-graph]').innerHTML=manualStageGraph();
+  });
+
   const matchingStageReferences=()=>stageReferences.filter(([brand,model])=>brand===solution.brand && model===solution.model);
   function stagePanel(){
     if(solution.service!=='Stage 1'||!solution.model)return '';
@@ -556,7 +578,7 @@ render();
       (references.length?'<label class="field">Versión del motor<select data-stage-engine><option value="">Selecciona la versión</option>'+
         references.map((item,index)=>'<option value="'+index+'" '+(item===motor?'selected':'')+'>'+esc(item[2])+'</option>').join('')+
         '</select></label><div data-stage-graph aria-live="polite">'+stageGraph(motor)+'</div>':
-        '<p>Esta combinación todavía no tiene una referencia de potencia publicada. Puedes buscar una solución o solicitar una evaluación a medida.</p>')+'</section>';
+        manualStagePanel())+'</section>';
   }
   app.addEventListener('change',event=>{
     const field=event.target.closest('[data-stage-engine]');
