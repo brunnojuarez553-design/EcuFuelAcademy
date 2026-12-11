@@ -45,7 +45,7 @@ render=function(){
 };
 render();
 
-/* Reveal each visible block once, independently of asynchronous page rendering. */
+/* Replay block entrances when they return to the viewport. */
 (() => {
   if (!('IntersectionObserver' in window) ||
       !('MutationObserver' in window) ||
@@ -69,24 +69,34 @@ render();
     if (el.dataset.scrollReveal !== 'pending') return;
     const key = tracked.get(el);
     if (key) seen.add(key);
-    observer.unobserve(el);
-    observing.delete(el);
     el.dataset.scrollReveal = 'entering';
   };
   const observer = new IntersectionObserver(entries => {
     entries.forEach(entry => {
-      if (entry.isIntersecting) reveal(entry.target);
+      const el = entry.target;
+      if (!observing.has(el) || !app.contains(el)) return;
+      if (entry.isIntersecting) {
+        reveal(el);
+      } else if (!el.contains(document.activeElement)) {
+        seen.delete(tracked.get(el));
+        el.dataset.scrollReveal = 'pending';
+      }
     });
-  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.035 });
+  });
+
+  const reset = () => {
+    seen.clear();
+    observer.disconnect();
+    observing.clear();
+    app.querySelectorAll('[data-scroll-reveal]').forEach(el => delete el.dataset.scrollReveal);
+  };
 
   const scan = () => {
     queued = false;
     const nextRoute = location.hash || '#inicio';
     if (route !== nextRoute) {
       route = nextRoute;
-      seen.clear();
-      observer.disconnect();
-      observing.clear();
+      reset();
     }
     for (const el of observing) {
       if (!app.contains(el)) {
@@ -114,21 +124,10 @@ render();
 
       if (el.dataset.scrollReveal) return;
       tracked.set(el, key);
-      if (seen.has(key)) {
-        el.dataset.scrollReveal = 'shown';
-        return;
-      }
       el.style.setProperty('--scroll-direction', index % 2 ? '1' : '-1');
       const siblingIndex = Array.prototype.indexOf.call(el.parentElement.children, el);
       el.style.setProperty('--scroll-delay', Math.min(siblingIndex % 3, 2) * 85 + 'ms');
-      const bounds = el.getBoundingClientRect();
-      // Existing content above the viewport stays visible after live-data updates.
-      if (bounds.bottom < 0) {
-        seen.add(key);
-        el.dataset.scrollReveal = 'shown';
-        return;
-      }
-      el.dataset.scrollReveal = 'pending';
+      el.dataset.scrollReveal = seen.has(key) || el.contains(document.activeElement) ? 'shown' : 'pending';
       observing.add(el);
       observer.observe(el);
     });
@@ -141,6 +140,18 @@ render();
   };
   new MutationObserver(schedule).observe(app, { childList: true, subtree: true });
   window.addEventListener('hashchange', schedule);
+  document.querySelector('#nav')?.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || event.defaultPrevented || event.button !== 0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        link.hash !== (location.hash || '#inicio')) return;
+    event.preventDefault();
+    document.querySelector('#nav').classList.remove('open');
+    document.querySelector('.mobile')?.setAttribute('aria-expanded','false');
+    window.scrollTo({top: 0, behavior: 'instant'});
+    reset();
+    schedule();
+  });
   app.addEventListener('animationend', event => {
     if (event.animationName === 'ecu-scroll-enter' && event.target.dataset.scrollReveal === 'entering') {
       event.target.dataset.scrollReveal = 'shown';
@@ -151,8 +162,6 @@ render();
     if (el) {
       const key = tracked.get(el);
       if (key) seen.add(key);
-      observer.unobserve(el);
-      observing.delete(el);
       el.dataset.scrollReveal = 'shown';
     }
   });
