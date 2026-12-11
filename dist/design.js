@@ -465,6 +465,8 @@ render();
   const br = 'https://www.br-performance.com/brp-barcelona/chiptuning/1-vehiculos/';
   // Peak power pairs retain the units used by the linked calibration provider.
   const stageReferences = [
+    ['Hino','Hino 300','4.0 TD diésel · 150 HP, Stage 1 aprox.',150,170,'HP','https://theautomotiveclinic.com.au/supported-vehicles/hino/300-series/'],
+    ['Hino','Hino 300','4.0 VVT-i diésel · 147 HP, Stage 1 aprox.',147,165,'HP','https://theautomotiveclinic.com.au/supported-vehicles/hino/300-series/'],
     ['Audi','A4','B7 2.0 TDI · versión de 136 CV',136,180,'CV',br+'11-audi/256-a4/271-b7-2004-2008/274-2-0-tdi/'],
     ['Audi','A4','B7 2.0 TDI · versión de 170 CV',170,200,'CV',br+'11-audi/256-a4/271-b7-2004-2008/283-2-0-tdi-dpf/'],
     ['Audi','A4','B8 2.0 TDI · versión de 163 CV',163,205,'CV',br+'11-audi/256-a4/261-b8-2008-2011/4031-2-0-tdi/'],
@@ -515,6 +517,26 @@ render();
     ['Mercedes-Benz','Clase A','W177 A200 · versión de 163 BHP',163,175,'BHP','https://www.cscmotors.com/remapping-stats/Mercedes-Benz/a-class/w177-2018/a200-163hp-3364'],
     ['Mazda','Mazda 3','2.2 SkyActiv-D · 2016–2018',150,190,'BHP','https://www.cscmotors.com/remapping-stats/Mazda/3/2016-2018/3-2-2-skyactiv-d-150hp-3268']
   ];
+  let stageCatalogReady=false;
+  let stageCatalogLoading=null;
+  function loadStageCatalog(){
+    if(stageCatalogReady||stageCatalogLoading)return;
+    stageCatalogLoading=fetch('assets/stage1-references.json').then(async response=>{
+      if(!response.ok)throw new Error('Stage 1 catalog unavailable');
+      const catalog=await response.json();
+      for(const [brand,model,variants] of catalog){
+        for(const [engine,original,tuned,reference] of variants){
+          const url=new URL(reference,'https://ecufiles.com').href;
+          stageReferences.push([brand,model,engine,original,tuned,'HP',url]);
+        }
+      }
+      stageCatalogReady=true;
+    }).catch(()=>{}).finally(()=>{
+      stageCatalogLoading=null;
+      const panel=app.querySelector('[data-stage-panel]');
+      if(panel)panel.outerHTML=stagePanel();
+    });
+  }
   for (const [brand,model] of stageReferences) addVehicleModel(brand,model);
 
   // Vehicles in the request selector do not imply file availability or power data.
@@ -581,11 +603,12 @@ render();
     if(solution.service!=='Stage 1'||!solution.model)return '';
     const references=matchingStageReferences();
     const motor=references[solution.engine || (references.length===1?'0':'')];
-    return '<section class="stage-simulator"><h3>Comparador de potencia Stage 1</h3>'+
+    return '<section class="stage-simulator" data-stage-panel><h3>Comparador de potencia Stage 1</h3>'+
       (references.length?'<label class="field">Versión del motor<select data-stage-engine><option value="">Selecciona la versión</option>'+
         references.map((item,index)=>'<option value="'+index+'" '+(item===motor?'selected':'')+'>'+esc(item[2])+'</option>').join('')+
         '</select></label><div data-stage-graph aria-live="polite">'+stageGraph(motor)+'</div>':
-        '<p>Referencia Stage 1 pendiente para este modelo. Puedes solicitar una evaluación indicando el motor, año y potencia original.</p>')+'</section>';
+        (stageCatalogLoading?'<p>Buscando referencias Stage 1…</p>':
+          '<p>Referencia Stage 1 pendiente para este modelo. Puedes solicitar una evaluación indicando el motor, año y potencia original.</p>'))+'</section>';
   }
   app.addEventListener('change',event=>{
     const field=event.target.closest('[data-stage-engine]');
@@ -612,6 +635,7 @@ render();
     const service=services.find(item=>slug(item)===route.slice(serviceRoute.length));
     if(!service)return heading('Calibraciones','Servicio no disponible','')+section(btn('Volver a Calibraciones','#calibraciones'));
     if(solution.service!==service)Object.assign(solution,{service,brand:'',model:'',engine:''});
+    if(service==='Stage 1')loadStageCatalog();
     const banner=heading('Soluciones de calibración',service,'Consulta la disponibilidad o pide una solución personalizada.')
       .replace('class="pagehead"','class="pagehead" data-service-banner style="--service-banner:url(assets/calibration-services/'+slug(service)+'.webp)"');
     return banner+
