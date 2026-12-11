@@ -82,13 +82,44 @@ app.addEventListener('submit', async event => {
   const {data,error} = await db.rpc('find_stock_calibration',{p_reference:reference});
   if (error) throw error;
   if (!output.isConnected || !state.admin) return;
-  output.innerHTML = adminTable(['Marca y modelo','Variante','Referencia','Paquete privado','Archivo','Tamaño'],(data||[]).map(row=>[
+  output.innerHTML = adminTable(['Marca y modelo','Variante','Referencia','Paquete privado','Archivo','Tamaño','Acción'],(data||[]).map(row=>[
    esc(row.brand+' '+row.model),esc(row.variant),esc(row.ecu_reference),esc(row.archive_key),
-   esc(row.entry_path),esc(new Intl.NumberFormat('es-VE').format(row.size_bytes)+' bytes')
+   esc(row.entry_path),esc(new Intl.NumberFormat('es-VE').format(row.size_bytes)+' bytes'),'<button type="button" class="tab" data-stock-download="'+esc(row.entry_path)+'" data-stock-reference="'+esc(row.ecu_reference)+'">Descargar original</button>'
   ]),'No se encontró un original para esa referencia.');
  } catch {
   if (output.isConnected) output.textContent = 'No pudimos consultar los archivos Stock. Intenta de nuevo.';
  } finally {
   submit.disabled = false;
+ }
+});
+
+app.addEventListener('click', async event => {
+ const button = event.target.closest('[data-stock-download]');
+ if (!button || !state.admin) return;
+ button.disabled = true;
+ const label=button.textContent;
+ button.textContent='Preparando…';
+ try {
+  const {data:{session}} = await db.auth.getSession();
+  if (!session) throw new Error('Inicia sesión de nuevo para descargar.');
+  const path=button.dataset.stockDownload;
+  const response=await fetch('/api/admin-stock-download',{
+   method:'POST',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+   body:JSON.stringify({reference:button.dataset.stockReference,path})
+  });
+  if(response.status===503) throw new Error('La conexión con el almacenamiento privado está pendiente.');
+  if(!response.ok) throw new Error('No pudimos recuperar el archivo original.');
+  const url=URL.createObjectURL(await response.blob());
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=path.split('/').pop();
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ } catch(error) {
+  toast(error.message||'No pudimos recuperar el archivo original.');
+ } finally {
+  button.textContent=label;
+  button.disabled=false;
  }
 });
