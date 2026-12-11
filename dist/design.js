@@ -465,6 +465,34 @@ render();
   const br = 'https://www.br-performance.com/brp-barcelona/chiptuning/1-vehiculos/';
   // Peak power pairs retain the units used by the linked calibration provider.
   const stageReferences = [
+    ['Audi','A4','B7 2.0 TDI · versión de 136 CV',136,180,'CV',br+'11-audi/256-a4/271-b7-2004-2008/274-2-0-tdi/'],
+    ['Audi','A4','B7 2.0 TDI · versión de 170 CV',170,200,'CV',br+'11-audi/256-a4/271-b7-2004-2008/283-2-0-tdi-dpf/'],
+    ['Audi','A4','B8 2.0 TDI · versión de 163 CV',163,205,'CV',br+'11-audi/256-a4/261-b8-2008-2011/4031-2-0-tdi/'],
+    ['Audi','A4','B8 Facelift 2.0 TDI · versión de 143 CV',143,185,'CV',br+'11-audi/256-a4/4032-b8-facelift-2012-2015/4354-2-0-tdi/'],
+    ['Audi','A4','B8 Facelift 2.0 TDI · versión de 150 CV',150,195,'CV',br+'11-audi/256-a4/4032-b8-facelift-2012-2015/6178-2-0-tdi/'],
+    ['Audi','A4','B9 2.0 TDI · versión de 136 CV',136,195,'CV',br+'11-audi/256-a4/7018-b9-07-2015-2018/8826-2-0-tdi/'],
+    ['Audi','A4','B9 2.0 TDI · versión de 150 CV',150,195,'CV',br+'11-audi/256-a4/7018-b9-07-2015-2018/7664-2-0-tdi/'],
+    ['Audi','A4','B9 2.0 TDI · versión de 190 CV',190,220,'CV',br+'11-audi/256-a4/7018-b9-07-2015-2018/7019-2-0-tdi/'],
+    ['BMW','X3','G01 xDrive 20d · versión de 190 CV',190,220,'CV',br+'5-bmw/651-x3/7360-g01-g08-2017-2024/9605-xdrive-20d/'],
+    ['BMW','X3','G01 xDrive 20d · versión de 163 CV',163,220,'CV',br+'5-bmw/651-x3/7360-g01-g08-2017-2024/11767-xdrive-20d/'],
+    ['Chevrolet','Onix','1.0 Turbo · versión 2019+ de 116 CV',116,130,'CV','https://ecutracer.com/chiptuning/chevrolet/onix/2019/1-0t-116hp/'],
+    ['Ford','Focus','IV 1.5 EcoBoost · 2018–2022, 150 HP',150,183,'HP','https://ecufiles.com/chip-tuning/cars/ford/focus/iv-2018-2022/1-5t-ecoboost-150hp/stage-1/'],
+    ['Ford','Mustang','VII 2.3 EcoBoost · versión estadounidense de 315 HP',315,330,'HP','https://www.br-performance.be/en-be/chiptuning/1-cars/23-ford/6133-mustang/13079-vii-2023/19445-2-3t-ecoboost-us/'],
+    ['Lexus','IS250','XE20 2.5 V6 · 2005–2008, 208 HP',208,220,'HP','https://ecufiles.com/chip-tuning/cars/lexus/is/xe20-2005-2008/250-25-v6/25935/'],
+    ['Mazda','CX-5','2.2 Skyactiv-D · 2015–2017, 150 HP',150,210,'HP','https://www.br-performance.be/en-be/chiptuning/1-cars/36-mazda/4716-cx-5/7399-2015-2017/7400-2-2-skyactiv-d/'],
+    ['Mercedes-Benz','Clase C','W205 Facelift C200 1.5 M264 · 2018–2021',184,220,'HP','https://ecu-tuningfiles.com/en/vehicle-compatibility/mercedes-benz/c-klasse-w205-2018-2021-facelift'],
+    ['Mitsubishi','Pajero','III 3.2 DiD · versión de 165 CV',165,190,'CV',br+'40-mitsubishi/2005-pajero/9534-2000-2005/2007-3-2-did/'],
+    ['Mitsubishi','Pajero','IV 3.2 DiD · versión de 170 CV',170,200,'CV',br+'40-mitsubishi/2005-pajero/9535-2006-2014/6393-3-2-did/'],
+    ['Peugeot','3008','II 1.6 THP · 2016–2018, 165 HP',165,190,'HP','https://www.br-performance.be/en-be/chiptuning/1-cars/43-peugeot/2246-3008/7448-2016-2020/7451-1-6-thp/'],
+    ['Renault','Clio','II 1.5 dCi · 2001–2005, 65 CV',65,85,'CV',br+'45-renault/2453-clio/3620-clio-2-2001-2005/3621-1-5-dci/'],
+    ['Renault','Clio','IV 0.9 TCe · 2012–2016, 90 CV',90,110,'CV',br+'45-renault/2453-clio/4839-clio-4-ph1-10-2012-2016/4842-0-9-tce/'],
+    ['Renault','Clio','IV Facelift 1.5 dCi · 2016–2019, 90 CV',90,115,'CV',br+'45-renault/2453-clio/8600-clio-4-ph2-2016-2019/8691-1-5-dci/'],
+    ['Toyota','Corolla','2.0 D4D · 2003–2007, 116 HP',116,150,'HP','https://www.br-performance.be/en-be/chiptuning/1-cars/53-toyota/2907-corolla/2908-2003-2007/7754-2-0-d4d/'],
+    ['Toyota','Land Cruiser','3.0 D4D · versión de 173 CV',173,210,'CV',br+'53-toyota/7962-land-cruiser/7963-j150-j200-2004-2017/7964-3-0-d4d/'],
+    ['Toyota','Tacoma','3.5 V6 · versión 2016 de 278 HP',278,300,'HP','https://ecufiles.com/chip-tuning/cars/toyota/tacoma/2016/3-5-v6-278hp/stage-1/'],
+    ['Volkswagen','Polo','VI 1.0 TSI · 2017–2021, 95 CV',95,130,'CV',br+'54-volkswagen/3095-polo/9200-a0-ph1-2017-2021/10540-1-0-tsi/'],
+    ['Volkswagen','Tiguan','II 2.0 TSI · 2016–2018, 220 HP (NZ)',220,260,'HP','https://www.br-performance.be/en-be/chiptuning/1-cars/54-volkswagen/3145-tiguan/7267-ii-nz-2016-2020/8955-2-0-tsi/'],
+    ['Volkswagen','Tiguan','II Facelift R 2.0 TSI · versión de 320 HP (NZ)',320,380,'HP','https://www.br-performance.be/en-be/chiptuning/1-cars/54-volkswagen/3145-tiguan/11159-11-2020/12339-r-2-0-tsi/'],
     ['Toyota','GR Yaris','1.6 Turbo · versión europea de 261 HP',261,300,'HP','https://mcchip-dkr.com/en/news/chiptuning/performance-upgrade-gr-yaris-stage-1'],
     ['Toyota','Hilux','VIII 2.8 D · 2020–2025',204,230,'CV',br+'53-toyota/6865-hilux/11305-viii-facelift-06-2020-2025/12257-2-8d/'],
     ['Toyota','4Runner','4.0 V6 1GR-FE · versión de 245 HP',245,275,'HP','https://jvkpro.lv/en/services/stage1/toyota/4runner/4-0-v6-245hp'],
@@ -532,7 +560,7 @@ render();
     const y=power=>166-137*power/maxPower;
     const points=peak=>powerShape.map((fraction,i)=>x(i/(powerShape.length-1))+','+y(peak*fraction));
     const stock=points(original), stage=points(tuned);
-    const sourceName=source&&new URL(source).hostname.replace(/^www\./,'');
+    const sourceName=new URL(source).hostname.replace(/^www\./,'');
     return '<div class="stage-metrics"><div><small>Original</small><strong>'+n(original)+' '+unit+'</strong></div>'+
       '<div><small>Con Stage 1</small><strong>'+n(tuned)+' '+unit+'</strong></div>'+
       '<div class="stage-gain"><small>Ganancia de potencia pico</small><strong>+'+n(increase)+' '+unit+' · +'+n(percentage)+' %</strong></div></div>'+
@@ -546,29 +574,8 @@ render();
       '<polygon class="stage-band" points="'+[...stock,...stage.slice().reverse()].join(' ')+'"/>'+
       '<polyline class="stage-curve stage-original" pathLength="1" points="'+stock.join(' ')+'"/>'+
       '<polyline class="stage-curve" pathLength="1" points="'+stage.join(' ')+'"/></svg>'+
-      '<p class="stage-source">'+(source?'Picos de potencia publicados. ':'Resultado calculado con los valores que ingreses. ')+
-      'Curvas ilustrativas sobre un régimen relativo.'+(source?' <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.':'')+'</p>';
+      '<p class="stage-source">Picos de potencia publicados por el preparador. Curvas ilustrativas sobre un régimen relativo. <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.</p>';
   }
-  const manualScenario={original:'150',gain:'15'};
-  function manualStageGraph(){
-    const original=Number(manualScenario.original), gain=Number(manualScenario.gain);
-    if(!manualScenario.original||!manualScenario.gain||!Number.isFinite(original)||!Number.isFinite(gain)||
-       original<1||original>3000||gain<0||gain>100)return '<p>Ingresa entre 1 y 3.000 HP y una ganancia entre 0 y 100 %.</p>';
-    return stageGraph([null,null,null,original,original*(1+gain/100),'HP',null]);
-  }
-  function manualStagePanel(){
-    return '<p><strong>Simulación manual.</strong> Los valores iniciales son ejemplos. Ingresa la potencia original y el porcentaje que quieras simular para este motor.</p>'+
-      '<div class="formgrid"><label class="field">Potencia original (HP)<input type="number" min="1" max="3000" step="any" data-manual-stage="original" value="'+esc(manualScenario.original)+'"></label>'+
-      '<label class="field">Ganancia a simular (%)<input type="number" min="0" max="100" step="any" data-manual-stage="gain" value="'+esc(manualScenario.gain)+'"></label></div>'+
-      '<div data-stage-graph aria-live="polite">'+manualStageGraph()+'</div>';
-  }
-  app.addEventListener('input',event=>{
-    const field=event.target.closest('[data-manual-stage]');
-    if(!field)return;
-    manualScenario[field.dataset.manualStage]=field.value;
-    field.closest('.stage-simulator').querySelector('[data-stage-graph]').innerHTML=manualStageGraph();
-  });
-
   const matchingStageReferences=()=>stageReferences.filter(([brand,model])=>brand===solution.brand && model===solution.model);
   function stagePanel(){
     if(solution.service!=='Stage 1'||!solution.model)return '';
@@ -578,7 +585,7 @@ render();
       (references.length?'<label class="field">Versión del motor<select data-stage-engine><option value="">Selecciona la versión</option>'+
         references.map((item,index)=>'<option value="'+index+'" '+(item===motor?'selected':'')+'>'+esc(item[2])+'</option>').join('')+
         '</select></label><div data-stage-graph aria-live="polite">'+stageGraph(motor)+'</div>':
-        manualStagePanel())+'</section>';
+        '<p>Referencia Stage 1 pendiente para este modelo. Puedes solicitar una evaluación indicando el motor, año y potencia original.</p>')+'</section>';
   }
   app.addEventListener('change',event=>{
     const field=event.target.closest('[data-stage-engine]');
