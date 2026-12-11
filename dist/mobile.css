@@ -1,0 +1,181 @@
+@media (max-width: 600px) {
+  #vehicle-solutions .shop-kinds,
+  .shop-section .shop-kinds,
+  body[data-page="calibraciones"] #stock-catalog .stock-grid,
+  body[data-page="calibraciones"] #stock-catalog [data-stock-results]:has(> .stock-variant),
+  body[data-page="calibraciones"] #results,
+  body[data-page="academia"] #academy-results,
+  body[data-page="inicio"] .section .grid,
+  .shop-section .shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px;
+  }
+
+  #vehicle-solutions .shop-kind,
+  .shop-section .shop-kind {
+    min-height: 72px;
+    padding: 10px;
+    gap: 8px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .shop-section .shop-kind {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .shop-section .shop-arrow {
+    display: none;
+  }
+
+  #vehicle-solutions .shop-kind-icon,
+  .shop-section .shop-kind-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  #vehicle-solutions .shop-kind-icon svg,
+  .shop-section .shop-kind-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  body[data-page="calibraciones"] #stock-catalog .stock-tile {
+    min-width: 0;
+    min-height: 68px;
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  body[data-page="calibraciones"] #stock-catalog .stock-tile img {
+    height: 46px;
+    margin-block: 2px 4px;
+  }
+
+  #stock-catalog [data-stock-results]:has(> .stock-variant) {
+    display: grid;
+  }
+
+  #stock-catalog [data-stock-results] > h3 {
+    grid-column: 1 / -1;
+  }
+
+  body[data-page="calibraciones"] #stock-catalog .stock-variant {
+    margin: 0;
+    min-width: 0;
+  }
+
+  #stock-catalog .stock-tile strong {
+    font-size: 15px;
+  }
+
+  #stock-catalog .stock-tile span,
+  #stock-catalog .stock-refs {
+    font-size: 12px;
+  }
+
+  .tech-info-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 30px;
+    gap: 6px;
+  }
+
+  .tech-info-grid .tech-info-card {
+    padding: 9px;
+    overflow-wrap: anywhere;
+  }
+
+  .tech-info-grid .tech-info-card svg {
+    width: 22px;
+    height: 22px;
+    margin-bottom: 6px;
+  }
+
+  .tech-info-grid .tech-info-card h3 {
+    font-size: 13px;
+  }
+
+  .tech-info-grid .tech-info-card p {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .shop-grid .shop-product-media,
+  #academy-results .academy-course-media,
+  body[data-page="inicio"] .section .grid .visual {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .shop-grid .shop-product-media {
+    padding: 12px;
+  }
+
+  .shop-grid .shop-stock {
+    top: 6px;
+    left: 6px;
+    max-width: calc(100% - 12px);
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+
+  .shop-grid .shop-product .card-body,
+  #academy-results .card-body,
+  #results .card-body,
+  #stock-catalog .stock-variant .card-body,
+  body[data-page="inicio"] .section .grid .card-body {
+    padding: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .shop-grid .shop-product h3,
+  #academy-results .academy-course h3,
+  #results .card h3,
+  body[data-page="inicio"] .section .grid .card h3 {
+    font-size: 16px;
+  }
+
+  .shop-grid .shop-product-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .shop-grid .shop-product-actions .btn,
+  #academy-results .academy-card-bottom .btn {
+    min-height: 44px;
+    padding: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .academy-course-format {
+    left: 7px;
+    top: 7px;
+    font-size: 10px;
+  }
+
+  [data-vehicle-solution-form] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-vehicle-solution-form] > * {
+    min-width: 0;
+  }
+
+  [data-vehicle-solution-form] [data-engine-slot],
+  [data-vehicle-solution-form] > .row {
+    grid-column: 1 / -1;
+  }
+
+  [data-vehicle-solution-form] [data-engine-slot]:empty {
+    display: none;
+  }
+
+  [data-vehicle-solution-form] > .row .btn {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+}
