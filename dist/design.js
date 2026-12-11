@@ -464,7 +464,50 @@ render();
 
   const br = 'https://www.br-performance.com/brp-barcelona/chiptuning/1-vehiculos/';
   // Peak power pairs retain the units used by the linked calibration provider.
+  const hinoDiagnostic='https://www.jaltest.com/es/cobertura/17/1/943/camion/hino-japan/';
+  const raizeBrochure='https://content.toyota.com.ph/uploads/vehicles/39/001_39_1749531160721_000.pdf#page=2';
+  const sonicBrochure='https://autocatalogarchive.com/wp-content/uploads/2016/05/Chevrolet-Sonic-2016.pdf#page=18';
+  const cx50Brochure='https://news.mazdausa.com/vehicles-2026-cx-50';
+  const tritonBrochure='https://www.mitsubishi-motors.com.ph/content/dam/mitsubishi-motors-ph/images/brochures/26my-brochures/26MY%20Triton%20Flyer.pdf#page=2';
+  const orochBrochure='https://cdn.group.renault.com/ren/ar/modelos/oroch-my26/RENAULT_OROCH_Brochure_2026-LOW_Q.pdf.asset.pdf/1776262087132.pdf#page=13';
+  const ccBrochure='https://cdn.dealereprocess.org/cdn/brochures/volkswagen/2014-cc.pdf#page=5';
   const stageReferences = [
+    ['Lexus','ES260','2.5 A25A-FKS · especificación china',152,null,'kW','https://manuals.plus/m/607ae3f43de57034c56ff891d3b00129383fd04b1659fdf7947d8c17247f122f.pdf#page=19'],
+    ['Hino','Serie 500','A05C · serie 500 japonesa desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Hino','Serie 500','J08E · serie 500 japonesa desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Hino','Ranger','A05C · Ranger japonés desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Hino','Ranger','J08E · Ranger japonés desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Hino','Serie 700','E13C · serie 700 japonesa desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Hino','Profia','E13C · Profia japonés desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Hino','Dutro','N04C · Dutro japonés desde 2017',null,null,'HP',hinoDiagnostic],
+    ['Lexus','IS200t','2.0 Turbo · especificación europea 2015',245,null,'CV','https://newsroom.lexus.eu/2015-lexus-to-launch-is-200t-with-innovative-20l-turbo-petrol-engine/'],
+    ['Lexus','NX200t','2.0 Turbo · Canadá 2015',235,null,'HP','https://media.lexus.ca/content/dam/media-lexus/general/spec-sheets/15_NX_Specs_EN.pdf'],
+    ['Scion','iM','1.8 2ZR-FAE · 2016',null,null,'HP','https://www.carnewscafe.com/wp-content/uploads/2015/07/2016-iM-Product-Specifications.pdf'],
+    ['Scion','iQ','1.3 gasolina · ficha canadiense 2012',null,null,'HP','https://s3.amazonaws.com/toyota.site.toyota-v5/cuv_manuals/12cuv_iq_e.pdf#page=5'],
+    ['Toyota','Avanza','1.3 1NR-VE · mercado filipino',null,null,'HP','https://www.toyota.com.ph/Avanza/1-3-e-mt'],
+    ['Toyota','Avanza','1.5 2NR-VE · mercado filipino',null,null,'HP','https://toyota.com.ph/Avanza/1-5-g-cvt'],
+    ['Toyota','Raize','1.0 Turbo 1KR-VET · mercado filipino',null,null,'HP',raizeBrochure],
+    ['Toyota','Raize','1.2 WA-VE · mercado filipino',null,null,'HP',raizeBrochure],
+    ['Toyota','Rush','1.5 gasolina · mercado paraguayo 2023',103,null,'HP','https://intranet.toyotoshi.com.py/wp-content/uploads/2024/07/Catalogo-Rush-2023.pdf'],
+    ['Chevrolet','Groove','1.5 gasolina · Ecuador 2026',null,null,'HP','https://www.chevrolet.com.ec/content/dam/chevrolet/south-america/ecuador/espanol/index/shared-assets/ft-chevrolet-groove-2026.pdf'],
+    ['Chevrolet','Optra','1.8 gasolina · Design, catálogo venezolano',null,null,'HP','https://fraco.net.ve/wp-content/uploads/2024/12/Catalogo-GM.pdf#page=3'],
+    ['Chevrolet','Sonic','1.8 Ecotec · versión estadounidense 2016',138,null,'HP',sonicBrochure],
+    ['Chevrolet','Sonic','1.4 Turbo · versión estadounidense 2016',null,null,'HP',sonicBrochure],
+    ['Mazda','CX-50','2.5 Skyactiv-G atmosférico · EE. UU. 2026',187,null,'HP',cx50Brochure],
+    ['Mazda','CX-50','2.5 Skyactiv-G Turbo · EE. UU. 2026',null,null,'HP',cx50Brochure],
+    ['Mazda','CX-50','2.5 híbrido · EE. UU. 2025, potencia combinada',219,null,'HP','https://filecache.mediaroom.com/mr5mr_mazdausa2/224645/download/2025-CX-50%20Spec%20Deck.pdf#page=9'],
+    ['Mitsubishi','Montero','IV 3.2 Di-D 4M41 · versión de 160 HP',160,null,'HP','https://www.denso-idownload.com/Files/DST-PC%20V10.01%20DIESEL%20ENGINES.pdf#page=4'],
+    ['Mitsubishi','Montero Sport','2.4 diésel 4N15 · ficha de Costa Rica',178,null,'HP','https://www.mitsubishi.cr/wp-content/uploads/2020/03/Mitsubishimontero4x4-4x2-1.pdf'],
+    ['Mitsubishi','Triton','2.4 diésel 4N16 Turbo · Filipinas 2026',null,null,'HP',tritonBrochure],
+    ['Mitsubishi','Triton','2.4 diésel 4N16 biturbo · Filipinas 2026',null,null,'HP',tritonBrochure],
+    ['Renault','Oroch','1.6 SCe · Argentina 2026',null,null,'HP',orochBrochure],
+    ['Renault','Oroch','1.3 TCe Turbo · Argentina 2026',null,null,'HP',orochBrochure],
+    ['Volkswagen','CC','2.0 TSI · EE. UU. 2014',200,null,'HP',ccBrochure],
+    ['Volkswagen','CC','3.6 VR6 · EE. UU. 2014',280,null,'HP',ccBrochure],
+    ['Nissan','March','1.6 HR16DE · México 2025',null,null,'HP','https://nissan.gtc-mx.com/hubfs/nissan-2025-march-catalogo_compressed%20%281%29.pdf#page=7'],
+    ['Nissan','Urvan','2.5 diésel YD25 · ficha de Chile',null,null,'HP','https://www.nissan-cdn.net/content/dam/Nissan/cl/fichastecnicas/FICHA%20TECNICA%20URVAN.pdf'],
+    ['Toyota','GR Corolla','1.6 Turbo G16E-GTS · 2024, 300 HP',300,null,'HP','https://www.toyota.com/content/dam/toyota/brochures/pdf/2024/grcorolla_ebrochure.pdf#page=16'],
+    ['Toyota','GR86','2.4 FA-24 · versión estadounidense 2024, 228 HP',228,null,'HP','https://pressroom.toyota.com/2024-gr86-trueno-edition-throwback-spirit-modern-performance/'],
     ['Hino','Hino 300','4.0 TD diésel · 150 HP, Stage 1 aprox.',150,170,'HP','https://theautomotiveclinic.com.au/supported-vehicles/hino/300-series/'],
     ['Hino','Hino 300','4.0 VVT-i diésel · 147 HP, Stage 1 aprox.',147,165,'HP','https://theautomotiveclinic.com.au/supported-vehicles/hino/300-series/'],
     ['Audi','A4','B7 2.0 TDI · versión de 136 CV',136,180,'CV',br+'11-audi/256-a4/271-b7-2004-2008/274-2-0-tdi/'],
@@ -517,6 +560,13 @@ render();
     ['Mercedes-Benz','Clase A','W177 A200 · versión de 163 BHP',163,175,'BHP','https://www.cscmotors.com/remapping-stats/Mercedes-Benz/a-class/w177-2018/a200-163hp-3364'],
     ['Mazda','Mazda 3','2.2 SkyActiv-D · 2016–2018',150,190,'BHP','https://www.cscmotors.com/remapping-stats/Mazda/3/2016-2018/3-2-2-skyactiv-d-150hp-3268']
   ];
+  const knownStockVariants=new Set();
+  for(const [brand,model,variant] of entries){
+    const key=JSON.stringify([brand,model,variant]);
+    if(knownStockVariants.has(key)||!variant||variant===model||variant===brand+' '+model)continue;
+    knownStockVariants.add(key);
+    stageReferences.push([brand,model,variant+' · archivo stock',null,null,'HP','#calibraciones']);
+  }
   let stageCatalogReady=false;
   let stageCatalogLoading=null;
   function loadStageCatalog(){
@@ -533,8 +583,7 @@ render();
       stageCatalogReady=true;
     }).catch(()=>{}).finally(()=>{
       stageCatalogLoading=null;
-      const panel=app.querySelector('[data-stage-panel]');
-      if(panel)panel.outerHTML=stagePanel();
+      refreshEngineFields();
     });
   }
   for (const [brand,model] of stageReferences) addVehicleModel(brand,model);
@@ -599,23 +648,43 @@ render();
       '<p class="stage-source">Picos de potencia publicados por el preparador. Curvas ilustrativas sobre un régimen relativo. <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.</p>';
   }
   const matchingStageReferences=()=>stageReferences.filter(([brand,model])=>brand===solution.brand && model===solution.model);
+  function selectedEngineIndex(references){
+    return solution.engine||(references.length===1?'0':'');
+  }
+  function engineFields(){
+    if(!solution.model)return '';
+    const references=matchingStageReferences();
+    if(!references.length && stageCatalogLoading)return '<p role="status">Cargando motorizaciones…</p>';
+    const selected=selectedEngineIndex(references);
+    return (references.length?'<label class="field">Motorización<select name="engine" required><option value="">Selecciona el motor</option>'+
+      references.map((item,index)=>'<option value="'+index+'" '+(String(index)===selected?'selected':'')+'>'+esc(item[2])+'</option>').join('')+
+      '<option value="'+manual+'" '+(selected===manual?'selected':'')+'>Otra motorización</option></select></label>':'')+
+      (!references.length||selected===manual?'<label class="field">Motor o código de motor<input name="customEngine" required maxlength="100" placeholder="Ej. 2.8 diésel, 1GD-FTV"></label>':'');
+  }
   function stagePanel(){
     if(solution.service!=='Stage 1'||!solution.model)return '';
     const references=matchingStageReferences();
-    const motor=references[solution.engine || (references.length===1?'0':'')];
-    return '<section class="stage-simulator" data-stage-panel><h3>Comparador de potencia Stage 1</h3>'+
-      (references.length?'<label class="field">Versión del motor<select data-stage-engine><option value="">Selecciona la versión</option>'+
-        references.map((item,index)=>'<option value="'+index+'" '+(item===motor?'selected':'')+'>'+esc(item[2])+'</option>').join('')+
-        '</select></label><div data-stage-graph aria-live="polite">'+stageGraph(motor)+'</div>':
-        (stageCatalogLoading?'<p>Buscando referencias Stage 1…</p>':
-          '<p>Referencia Stage 1 pendiente para este modelo. Puedes solicitar una evaluación indicando el motor, año y potencia original.</p>'))+'</section>';
+    const motor=references[selectedEngineIndex(references)];
+    let comparison;
+    if(motor?.[4])comparison=stageGraph(motor);
+    else if(motor){
+      comparison='<p>'+esc(motor[2])+(motor[3]?' · Potencia original: <strong>'+formatPower.format(motor[3])+' '+esc(motor[5])+'</strong>':'')+
+        '</p><p>Esta motorización todavía no tiene una cifra Stage 1 publicada. Puedes solicitar una evaluación. <a class="stage-source" href="'+esc(motor[6])+'" target="_blank" rel="noopener noreferrer">Ver ficha de origen</a>.</p>';
+    }else if(stageCatalogLoading)comparison='<p>Buscando referencias Stage 1…</p>';
+    else if(references.length&&solution.engine!==manual)comparison='<p>Selecciona la motorización para ver la potencia publicada.</p>';
+    else comparison='<p>Referencia Stage 1 pendiente para esta motorización. Puedes solicitar una evaluación a medida.</p>';
+    return '<section class="stage-simulator" data-stage-panel aria-live="polite"><h3>Comparador de potencia Stage 1</h3>'+comparison+'</section>';
   }
-  app.addEventListener('change',event=>{
-    const field=event.target.closest('[data-stage-engine]');
-    if(!field)return;
-    solution.engine=field.value;
-    field.closest('.stage-simulator').querySelector('[data-stage-graph]').innerHTML=stageGraph(matchingStageReferences()[field.value]);
-  });
+  function refreshEngineFields(){
+    const slot=app.querySelector('[data-engine-slot]');
+    if(slot){
+      const custom=slot.querySelector('[name="customEngine"]')?.value;
+      slot.innerHTML=engineFields();
+      if(custom&&slot.querySelector('[name="customEngine"]'))slot.querySelector('[name="customEngine"]').value=custom;
+    }
+    const panel=app.querySelector('[data-stage-panel]');
+    if(panel)panel.outerHTML=stagePanel();
+  }
 
   const serviceRoute='servicio-calibracion/';
   function solutionPanel(){
@@ -629,13 +698,14 @@ render();
         (solution.brand===manual?'<label class="field">Nombre de la marca<input name="customBrand" required maxlength="100"></label>':'')+
         '<label class="field">Modelo<select name="model" required '+(!solution.brand?'disabled':'')+'>'+options(sortLabels(vehicleModels.get(solution.brand)||[]),solution.model,'Selecciona el modelo','Otro modelo')+'</select></label>'+
         (solution.model===manual?'<label class="field">Nombre del modelo<input name="customModel" required maxlength="100"></label>':'')+
+        '<div data-engine-slot>'+engineFields()+'</div>'+
         '<div class="row"><button class="btn" type="submit">Buscar solución</button></div></form><div data-vehicle-solution-results role="status"></div>'+stagePanel()+'</div>';
   }
   window.calibrationServicePage=function(route){
     const service=services.find(item=>slug(item)===route.slice(serviceRoute.length));
     if(!service)return heading('Calibraciones','Servicio no disponible','')+section(btn('Volver a Calibraciones','#calibraciones'));
     if(solution.service!==service)Object.assign(solution,{service,brand:'',model:'',engine:''});
-    if(service==='Stage 1')loadStageCatalog();
+    loadStageCatalog();
     const banner=heading('Soluciones de calibración',service,'Consulta la disponibilidad o pide una solución personalizada.')
       .replace('class="pagehead"','class="pagehead" data-service-banner style="--service-banner:url(assets/calibration-services/'+slug(service)+'.webp)"');
     return banner+
@@ -660,6 +730,7 @@ render();
     if(form){
       form.elements.marca.value=draft.brand;
       form.elements.modelo.value=draft.model;
+      form.elements.motor.value=typeof draft.engine==='string'?draft.engine.slice(0,100):'';
     }else if(user && !authBusy && !recovery && location.hash==='#cuenta'){
       app.querySelector('.section .wrap')?.insertAdjacentHTML('afterbegin',
         '<p>'+btn('Continuar solicitud de '+esc(draft.service),'#solicitud')+'</p>');
@@ -685,12 +756,20 @@ render();
   app.addEventListener('change',event=>{
     const field=event.target;
     const form=field.closest('[data-vehicle-solution-form]');
-    if(!form || !['brand','model'].includes(field.name))return;
+    if(!form)return;
+    if(field.name==='engine'){
+      solution.engine=field.value;
+      form.nextElementSibling.textContent='';
+      refreshEngineFields();
+      form.elements[solution.engine===manual?'customEngine':'engine']?.focus({preventScroll:true});
+      return;
+    }
+    if(!['brand','model'].includes(field.name))return;
     const customBrand=form.elements.customBrand?.value;
     solution[field.name]=field.value;
     solution.engine='';
     if(field.name==='brand')solution.model='';
-    const focus=field.name==='brand'?(field.value===manual?'customBrand':'model'):(field.value===manual?'customModel':'model');
+    const focus=field.name==='brand'?(field.value===manual?'customBrand':'model'):(field.value===manual?'customModel':matchingStageReferences().length?'engine':'customEngine');
     refreshSolutionDetail(form.closest('[data-vehicle-solution-detail]'),'[data-vehicle-solution-form] [name="'+focus+'"]');
     const updated=app.querySelector('[data-vehicle-solution-form]');
     if(field.name==='model' && updated.elements.customBrand)updated.elements.customBrand.value=customBrand||'';
@@ -703,15 +782,17 @@ render();
     const brand=String(fields.get(solution.brand===manual?'customBrand':'brand')||'').trim();
     const model=String(fields.get(solution.model===manual?'customModel':'model')||'').trim();
     const result=form.nextElementSibling;
-    if(!brand||!model){result.textContent='Completa la marca y el modelo.';return}
+    const engineField=fields.get('engine');
+    const engine=String(fields.get('customEngine')||matchingStageReferences()[engineField]?.[2]||'').trim().slice(0,100);
+    if(!brand||!model||!engine){result.textContent='Completa la marca, el modelo y la motorización.';return}
     const {service}=solution;
     const productSlug='calibracion-'+[service,brand,model].map(slug).join('-');
     const matches=service==='Otro servicio'?[]:state.items.filter(item=>
       item.kind==='calibration' && item.slug===productSlug && Number(item.price)>0);
-    result.innerHTML='<div class="shop-empty"><h3>'+esc(service+' · '+brand+' '+model)+'</h3>'+
+    result.innerHTML='<div class="shop-empty"><h3>'+esc(service+' · '+brand+' '+model)+'</h3><p>'+esc(engine)+'</p>'+
       (matches.length?matches.map(item=>'<p>'+esc(item.name)+' · '+esc(item.currency||'USD')+' '+numberVe(Number(item.price))+'</p><button class="btn" type="button" data-shop-action="add" data-shop-id="'+esc(item.id)+'">Agregar al carrito</button>').join(''):
        '<p>Esta combinación todavía no tiene una solución disponible en el catálogo.</p>')+
-      '<button type="button" class="btn secondary" data-vehicle-request="'+esc(JSON.stringify({service,brand,model}))+'">Solicitar solución a medida</button></div>';
+      '<button type="button" class="btn secondary" data-vehicle-request="'+esc(JSON.stringify({service,brand,model,engine}))+'">Solicitar solución a medida</button></div>';
   });
   const previous = catalogue;
   const brands = ['Toyota', 'Lexus', 'Hino', 'Scion'];
@@ -735,7 +816,7 @@ render();
     .stage-key-original{color:#b9c9df}
     .stage-band{fill:#4ad891;fill-opacity:.28;animation:stage-point 750ms ease-out both}
     .stage-simulator .stage-original{stroke:#b9c9df}
-    .stage-source a{color:#ffd097;text-decoration:underline}
+    .stage-source a,.stage-simulator a.stage-source{color:#ffd097;text-decoration:underline}
     @media(prefers-reduced-motion:reduce){.stage-simulator .stage-band{animation:none}}
     .stage-gridline{stroke:#35475b}
     .stage-axis{fill:none;stroke:var(--steel)}
