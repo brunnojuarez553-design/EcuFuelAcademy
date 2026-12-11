@@ -25,10 +25,16 @@ function company(){return heading('Nosotros','Tecnología y respaldo','ECU Fuel 
 const lastRender=render;
 render=function(){
  lastRender();
- const route=location.hash.slice(1)||'inicio';
+ const hashRoute=location.hash.slice(1)||'inicio';
+ const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute;
  document.body.dataset.page=route;
  const header=app.querySelector('.pagehead');
  if(header&&['tienda','calibraciones','academia'].includes(route))header.classList.add('cover',route);
+ if(hashRoute!==route){
+  document.querySelector('.links a[href="#calibraciones"]')?.classList.add('active');
+  const title=header?.querySelector('h1')?.textContent;
+  if(title)document.title=title+' | ECU Fuel Academy';
+ }
  const menuButton=document.querySelector('.mobile');menuButton?.setAttribute('aria-expanded','false');
  document.querySelectorAll('.links a').forEach(a=>a.getAttribute('href')==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  const result=app.querySelector('#results');if(result&&!result.querySelector('.card'))result.innerHTML='<div class="empty">'+icon(route==='academia'?'academy':'file')+'<strong>Próximamente</strong><p>El equipo está preparando el catálogo. Vuelve a visitarnos para conocer las novedades.</p></div>';
@@ -496,20 +502,30 @@ render();
     input.closest('.stage-simulator').querySelector('[data-stage-graph]').innerHTML=stageGraph();
   });
 
+  const serviceRoute='servicio-calibracion/';
   function solutionPanel(){
-    return '<section id="vehicle-solutions" style="margin-block:0 26px"><div class="heading"><div><h2>Soluciones de calibración</h2><p>Elige un servicio y busca por marca y modelo.</p></div></div>'+
-      '<div class="shop-kinds">'+services.map(service=>'<button type="button" class="shop-kind '+(solution.service===service?'selected':'')+'" data-vehicle-service="'+esc(service)+'" aria-pressed="'+(solution.service===service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><strong>'+esc(service)+'</strong></button>').join('')+'</div>'+
-      (solution.service?'<form class="shop-filter-panel formgrid" data-vehicle-solution-form>'+
+    return '<section id="vehicle-solutions" style="margin-block:0 26px"><div class="heading"><div><h2>Soluciones de calibración</h2><p>Elige el servicio que necesitas.</p></div></div>'+
+      '<div class="shop-kinds">'+services.map(service=>'<a class="shop-kind" href="#'+serviceRoute+slug(service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><strong>'+esc(service)+'</strong></a>').join('')+'</div></section>';
+  }
+  function solutionDetail(){
+    return '<div data-vehicle-solution-detail><div class="heading"><div><h2>Selecciona tu vehículo</h2><p>Elige una marca y un modelo para consultar las soluciones disponibles.</p></div></div>'+
+      '<form class="shop-filter-panel formgrid" data-vehicle-solution-form>'+
         '<label class="field">Marca<select name="brand" required>'+options(sortLabels(vehicleModels.keys()),solution.brand,'Selecciona la marca','Otra marca')+'</select></label>'+
         (solution.brand===manual?'<label class="field">Nombre de la marca<input name="customBrand" required maxlength="100"></label>':'')+
         '<label class="field">Modelo<select name="model" required '+(!solution.brand?'disabled':'')+'>'+options(sortLabels(vehicleModels.get(solution.brand)||[]),solution.model,'Selecciona el modelo','Otro modelo')+'</select></label>'+
         (solution.model===manual?'<label class="field">Nombre del modelo<input name="customModel" required maxlength="100"></label>':'')+
-        '<div class="row"><button class="btn" type="submit">Buscar solución</button></div></form><div data-vehicle-solution-results role="status"></div>'+stagePanel():'')+'</section>';
+        '<div class="row"><button class="btn" type="submit">Buscar solución</button></div></form><div data-vehicle-solution-results role="status"></div>'+stagePanel()+'</div>';
   }
-
-  function refreshSolutionPanel(panel,focusSelector){
-    panel.outerHTML=solutionPanel();
-    if(focusSelector)app.querySelector(focusSelector)?.focus({preventScroll:true});
+  window.calibrationServicePage=function(route){
+    const service=services.find(item=>slug(item)===route.slice(serviceRoute.length));
+    if(!service)return heading('Calibraciones','Servicio no disponible','')+section(btn('Volver a Calibraciones','#calibraciones'));
+    if(solution.service!==service)Object.assign(solution,{service,brand:'',model:''});
+    return heading('Soluciones de calibración',service,'Consulta la disponibilidad o pide una solución personalizada.')+
+      section('<div class="row" style="margin-bottom:24px">'+btn('Volver a Calibraciones','#calibraciones',true)+'</div>'+solutionDetail());
+  };
+  function refreshSolutionDetail(panel,focusSelector){
+    panel.outerHTML=solutionDetail();
+    app.querySelector(focusSelector)?.focus({preventScroll:true});
   }
   const previousRequestPage=requestPage;
   requestPage=function(){
@@ -542,12 +558,6 @@ render();
   };
 
   app.addEventListener('click',event=>{
-    const serviceButton=event.target.closest('[data-vehicle-service]');
-    if(serviceButton){
-      solution.service=serviceButton.dataset.vehicleService;
-      refreshSolutionPanel(serviceButton.closest('#vehicle-solutions'),'[data-vehicle-solution-form] select');
-      return;
-    }
     const requestButton=event.target.closest('[data-vehicle-request]');
     if(!requestButton)return;
     draft=JSON.parse(requestButton.dataset.vehicleRequest);
@@ -562,7 +572,7 @@ render();
     solution[field.name]=field.value;
     if(field.name==='brand')solution.model='';
     const focus=field.name==='brand'?(field.value===manual?'customBrand':'model'):(field.value===manual?'customModel':'model');
-    refreshSolutionPanel(form.closest('#vehicle-solutions'),'[data-vehicle-solution-form] [name="'+focus+'"]');
+    refreshSolutionDetail(form.closest('[data-vehicle-solution-detail]'),'[data-vehicle-solution-form] [name="'+focus+'"]');
     const updated=app.querySelector('[data-vehicle-solution-form]');
     if(field.name==='model' && updated.elements.customBrand)updated.elements.customBrand.value=customBrand||'';
   });
@@ -592,7 +602,7 @@ render();
   const style = document.createElement('style');
   style.textContent = `
     .stage-simulator{margin:20px 0;padding:clamp(16px,3vw,28px);border-radius:14px;background:var(--panel);color:var(--white)}
-    .stage-simulator p,.stage-metrics small{color:var(--steel)}
+    .stage-simulator .field,.stage-simulator p,.stage-metrics small{color:var(--steel)}
     .stage-simulator svg{display:block;width:100%;max-width:620px;margin:12px auto 0;overflow:visible}
     .stage-simulator svg text{fill:var(--steel);font-size:11px}
     .stage-metrics{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:14px}
