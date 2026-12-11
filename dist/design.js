@@ -565,9 +565,8 @@ render();
   document.head.append(style);
   catalogue = function(type) {
     const page = previous(type);
-    if (type === 'tienda') return page.replace('<div class="shop-kinds">',solutionPanel()+'<div class="shop-kinds">');
     if (type !== 'calibraciones') return page;
-    return page + section('<div id="stock-catalog"><h2>Archivos originales (Stock)</h2><nav class="stock-nav" aria-label="Ruta del catálogo" data-stock-nav></nav><div class="filters"><input class="search" data-stock-search aria-label="Buscar modelo, motor o referencia ECU" placeholder="Buscar modelo, motor o referencia ECU" value="'+esc(selection.query)+'"></div><p class="muted" data-stock-count aria-live="polite"></p><div data-stock-results></div></div>');
+    return page + section(solutionPanel()+'<div id="stock-catalog"><h2>Archivos originales (Stock)</h2><nav class="stock-nav" aria-label="Ruta del catálogo" data-stock-nav></nav><div class="filters"><input class="search" data-stock-search aria-label="Buscar modelo, motor o referencia ECU" placeholder="Buscar modelo, motor o referencia ECU" value="'+esc(selection.query)+'"></div><p class="muted" data-stock-count aria-live="polite"></p><div data-stock-results></div></div>');
   };
   const label = (n, singular, plural) => n+' '+(n===1?singular:plural);
   const tile = (name, detail, action, logo='') => '<button type="button" class="stock-tile" data-stock-'+action+'="'+esc(name)+'">'+logo+'<strong>'+esc(name)+'</strong><span>'+esc(detail)+'</span></button>';
