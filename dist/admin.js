@@ -2,7 +2,7 @@ const adminData={categories:[],courses:[],modules:[],lessons:[],profiles:[],enro
 let adminLoadedFor=null, adminLoading=false, adminLoadError='', courseFocus=null, adminSearch='';
 const kinds={physical:'Equipo o herramienta',software:'Software',calibration:'Archivo de calibración',course:'Curso'};
 const categoryKinds={equipment:'Equipos',tool:'Herramientas',software:'Software',calibration:'Calibraciones',course:'Cursos'};
-const adminTabs=[['catalogo','Productos'],['categorias','Categorías'],['cursos','Academia'],['clientes','Clientes'],['inscripciones','Inscripciones'],['pedidos','Pedidos'],['solicitudes','Solicitudes técnicas']];
+const adminTabs=[['catalogo','Productos'],['categorias','Categorías'],['cursos','Academia'],['clientes','Clientes'],['inscripciones','Inscripciones'],['pedidos','Pedidos'],['solicitudes','Solicitudes técnicas'],['stock','Archivos Stock']];
 function selectAdmin(name,label,options,value='',placeholder='Seleccionar'){
  return '<label class="field">'+esc(label)+'<select name="'+name+'" required><option value="">'+esc(placeholder)+'</option>'+options.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
 }
@@ -31,6 +31,7 @@ function adminToolbar(title,subtitle,action=''){return '<div class="admin-toolba
 const adminNew=(kind,label)=>'<button class="btn" onclick="openAdminEditor(\''+kind+'\',\'\')">'+label+'</button>';
 function matchesAdmin(items,fields){return items.filter(x=>fields.some(f=>String(x[f]??'').toLowerCase().includes(adminSearch)))}
 function adminSection(){
+ if(adminTab==='stock')return stockLookupForm();
  if(adminTab==='categorias')return adminTable(['Nombre','Tipo','Estado','Acción'],matchesAdmin(adminData.categories,['name','slug','kind']).map(c=>[esc(c.name),esc(categoryKinds[c.kind]),adminStatus(c.active),adminEdit('category',c.id)]),'Todavía no hay categorías.');
  if(adminTab==='clientes')return adminTable(['Nombre','Teléfono','Fecha de registro'],matchesAdmin(adminData.profiles,['full_name','phone','id']).map(p=>[esc(p.full_name||'Sin nombre'),esc(p.phone||'—'),esc(new Date(p.created_at).toLocaleDateString('es-VE'))]),'Todavía no hay clientes registrados.');
  if(adminTab==='inscripciones')return adminTable(['Alumno','Curso','Estado','Acción'],adminData.enrollments.filter(e=>[profileName(e.user_id),courseName(e.course_id),e.status].some(v=>v.toLowerCase().includes(adminSearch))).map(e=>[esc(profileName(e.user_id)),esc(courseName(e.course_id)),adminStatus(e.status==='active','Activa','Acceso retirado'),'<button class="tab" onclick="toggleEnrollment(\''+e.user_id+'\',\''+e.course_id+'\')">'+(e.status==='active'?'Retirar acceso':'Restablecer acceso')+'</button>']),'Todavía no hay inscripciones.');
@@ -47,7 +48,7 @@ function admin(){
  const h=heading('Administración','Panel administrativo','Administra el catálogo, la academia, los clientes y las operaciones.');
  if(authBusy)return h+section(empty('Verificando permisos…'));
  if(!state.admin)return h+section(empty('Esta área requiere permisos administrativos.')+btn('Mi cuenta','#cuenta'));
- const titles={catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.',adminNew('course','Nuevo curso')],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
+ const titles={stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.',adminNew('course','Nuevo curso')],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
  const meta=titles[adminTab]||titles.catalogo;
  return h+section(tabs(adminTabs,adminTab,'setAdmin')+(adminLoading?empty('Cargando información…'):adminLoadError?notice(esc(adminLoadError))+'<button class="btn" onclick="loadAdmin(true)">Intentar de nuevo</button>':adminToolbar(...meta)+( ['catalogo','categorias','clientes','inscripciones'].includes(adminTab)?'<div class="filters"><input class="search" aria-label="Buscar registros" placeholder="Buscar registros…" value="'+esc(adminSearch)+'" oninput="setAdminSearch(this.value)"></div>':'')+'<div id="admin-results">'+adminSection()+'</div>'));
 }
@@ -64,3 +65,30 @@ async function toggleEnrollment(userId,courseId){const e=adminData.enrollments.f
 const adminBaseRender=render;
 render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(location.hash==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
 render();
+
+function stockLookupForm() {
+ return '<form class="filters" data-admin-stock-form><input class="search" name="reference" aria-label="Referencia de ECU" placeholder="Ej. 89663-02661" required minlength="3" maxlength="120"><button class="btn" type="submit">Buscar original</button></form><div data-admin-stock-results aria-live="polite"></div>';
+}
+app.addEventListener('submit', async event => {
+ const form = event.target.closest('[data-admin-stock-form]');
+ if (!form || !state.admin) return;
+ event.preventDefault();
+ const output = form.nextElementSibling;
+ const submit = form.querySelector('button');
+ const reference = String(new FormData(form).get('reference')||'').trim();
+ submit.disabled = true;
+ output.textContent = 'Buscando original…';
+ try {
+  const {data,error} = await db.rpc('find_stock_calibration',{p_reference:reference});
+  if (error) throw error;
+  if (!output.isConnected || !state.admin) return;
+  output.innerHTML = adminTable(['Marca y modelo','Variante','Referencia','Paquete privado','Archivo','Tamaño'],(data||[]).map(row=>[
+   esc(row.brand+' '+row.model),esc(row.variant),esc(row.ecu_reference),esc(row.archive_key),
+   esc(row.entry_path),esc(new Intl.NumberFormat('es-VE').format(row.size_bytes)+' bytes')
+  ]),'No se encontró un original para esa referencia.');
+ } catch {
+  if (output.isConnected) output.textContent = 'No pudimos consultar los archivos Stock. Intenta de nuevo.';
+ } finally {
+  submit.disabled = false;
+ }
+});
