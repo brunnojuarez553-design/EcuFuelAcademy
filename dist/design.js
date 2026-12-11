@@ -488,6 +488,36 @@ render();
   ];
   for (const [brand,model] of stageReferences) addVehicleModel(brand,model);
 
+  // Vehicles in the request selector do not imply file availability or power data.
+  const additionalModels = {
+    Toyota:['Agya','Alphard','Avanza','Aygo','C-HR','Corolla Cross','Etios','GR86','GR Corolla','GR Yaris','Highlander','Innova','Raize','Rush','Sienna','Supra','Tacoma','Tundra','Urban Cruiser','Venza','Vios','Yaris Cross'],
+    Lexus:['CT200h','ES260','ES300h','ES350','GS300','GS350','GX460','GX550','IS200t','IS250','IS350','LC500','LM350h','LS460','LS500','LX450d','LX470','LX570','LX600','NX200t','NX300','NX350','RC350','RX330','RX350','RX450h','RX500h','UX250h'],
+    Hino:['Serie 500','Serie 700','Dutro','Ranger','Profia'],
+    Scion:['FR-S','iA','iM','iQ','tC','xA','xB','xD'],
+    Volkswagen:['Arteon','Bora','Caddy','CC','Crafter','Fox','Gol','Jetta','Nivus','Passat','Polo','Saveiro','Scirocco','T-Cross','T-Roc','Taos','Tiguan','Touareg','Transporter','Vento','Virtus'],
+    Ford:['Bronco','Bronco Sport','EcoSport','Edge','Escape','Everest','Expedition','Explorer','F-150','F-250','Fiesta','Focus','Fusion','Kuga','Maverick','Mondeo','Mustang','Territory','Transit'],
+    BMW:['Serie 1','Serie 2','Serie 4','Serie 5','Serie 6','Serie 7','Serie 8','X1','X2','X3','X4','X5','X6','X7','Z4','M2','M3','M4','M5'],
+    Audi:['A1','A4','A5','A6','A7','A8','Q2','Q3','Q5','Q7','Q8','TT','S3','S4','RS3','RS5','RS6'],
+    Renault:['Alaskan','Arkana','Captur','Clio','Duster','Fluence','Kangoo','Koleos','Kwid','Logan','Master','Oroch','Sandero','Scenic','Symbol','Trafic'],
+    Nissan:['Almera','Frontier','Kicks','March','Maxima','Murano','Note','NP300','Pathfinder','Patrol','Qashqai','Sentra','Tiida','Urvan','Versa','X-Trail'],
+    Peugeot:['206','207','208','301','306','307','408','508','2008','3008','5008','Boxer','Expert','Landtrek','Partner','Rifter'],
+    Chevrolet:['Aveo','Blazer','Camaro','Captiva','Colorado','Equinox','Epica','Groove','Malibu','Montana','Onix','Optra','Orlando','S10','Silverado','Sonic','Spark','Suburban','Tahoe','Tracker','Trailblazer','Traverse','Trax'],
+    Mitsubishi:['ASX','Eclipse Cross','Galant','Lancer','Montero','Montero Sport','Outlander','Pajero','Pajero Sport','Triton','Xpander'],
+    'Mercedes-Benz':['Clase B','Clase C','Clase CLA','Clase CLS','Clase E','Clase G','Clase GLA','Clase GLB','Clase GLC','Clase GLE','Clase GLS','Clase S','Clase V','Clase X','Sprinter','Vito'],
+    Mazda:['BT-50','CX-3','CX-30','CX-5','CX-50','CX-60','CX-7','CX-8','CX-9','CX-90','Mazda 2','Mazda 6','MX-5']
+  };
+  const modelKey = model => slug(model).replaceAll('-','');
+  for (const [brand,models] of Object.entries(additionalModels)) {
+    const known = new Set([...(vehicleModels.get(brand)||[])].map(modelKey));
+    for (const model of models) {
+      const key = modelKey(model);
+      if (known.has(key)) continue;
+      addVehicleModel(brand,model);
+      known.add(key);
+    }
+  }
+
+
   const formatPower = new Intl.NumberFormat('es-VE',{maximumFractionDigits:1});
   const powerShape = [.15,.33,.52,.69,.81,.91,.97,1,.98,.93];
   function stageGraph(reference){
