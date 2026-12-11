@@ -1,3 +1,9 @@
+let invitationAccessToken=(()=>{
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ return fragment.get('type')==='invite' && fragment.has('refresh_token')
+  ? fragment.get('access_token') : null;
+})();
+let settingInvitePassword=false;
 const db=window.supabase.createClient(ECU_CONFIG.url,ECU_CONFIG.key);
 let authMode='login',authBusy=true,authError='',user=null,recovery=false,adminItems=[],catalogError='';
 const get=async(table,select='*')=>{const {data,error}=await db.from(table).select(select);if(error)throw error;return data||[]};
@@ -14,9 +20,17 @@ state.orders=(o.data||[]).map(x=>({...x,items:x.order_items.map(i=>i.name_snapsh
 function changeAuth(mode){authMode=mode;authError='';render()}
 function authForm(){const signup=authMode==='signup',reset=authMode==='reset';return '<form class="formbox" onsubmit="authenticate(event)"><h3>'+(signup?'Crear cuenta':reset?'Recuperar contraseña':'Iniciar sesión')+'</h3>'+(authError?notice(esc(authError)):'')+(signup?field('Nombre completo','name'):'')+field('Correo electrónico','email','email')+(reset?'':'<label class="field">Contraseña<input type="password" name="password" autocomplete="'+(signup?'new-password':'current-password')+'" minlength="8" required></label>')+'<button class="btn">'+(signup?'Registrarme':reset?'Enviar enlace':'Ingresar')+'</button><div class="row" style="margin-top:18px"><button type="button" class="tab" onclick="changeAuth(\''+(signup?'login':'signup')+'\')">'+(signup?'Ya tengo cuenta':'Crear cuenta')+'</button>'+(reset?'<button type="button" class="tab" onclick="changeAuth(\'login\')">Volver</button>':'<button type="button" class="tab" onclick="changeAuth(\'reset\')">Olvidé mi contraseña</button>')+'</div></form>'}
 async function authenticate(e){e.preventDefault();const form=e.target,button=form.querySelector('button');button.disabled=true;const d=Object.fromEntries(new FormData(form));try{let result;if(authMode==='signup')result=await db.auth.signUp({email:d.email,password:d.password,options:{data:{full_name:d.name},emailRedirectTo:location.origin}});else if(authMode==='reset')result=await db.auth.resetPasswordForEmail(d.email,{redirectTo:location.origin});else result=await db.auth.signInWithPassword({email:d.email,password:d.password});if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){authMode='login';authError='Revisa tu correo para confirmar la cuenta.';render()}else if(authMode==='reset'){authError='Si la cuenta existe, recibirás un enlace de recuperación.';render()}else if(result.data.session){await syncUser(result.data.session);location.hash='cuenta'}}catch(err){authError=errorVe(err);render()}finally{button.disabled=false}}
-async function updatePassword(e){e.preventDefault();const {error}=await db.auth.updateUser({password:new FormData(e.target).get('password')});if(error){toast(errorVe(error));return}recovery=false;authMode='login';toast('Contraseña actualizada.');render()}
+async function updatePassword(e){e.preventDefault();const {error}=await db.auth.updateUser({password:new FormData(e.target).get('password')});if(error){toast(errorVe(error));return}if(settingInvitePassword){
+ settingInvitePassword=false;
+ recovery=false;
+ authMode='login';
+ const {error:signOutError}=await db.auth.signOut({scope:'local'});
+ toast(signOutError?'Contraseña guardada.':'Contraseña guardada. Inicia sesión para continuar.');
+ render();
+ return;
+}recovery=false;authMode='login';toast('Contraseña actualizada.');render()}
 async function logout(){const {error}=await db.auth.signOut();if(error){toast('No pudimos cerrar la sesión.');return}state.cart=[];location.hash='cuenta'}
-function account(){const h=heading('Área privada','Mi cuenta','Gestiona tus compras, formación y servicios técnicos.');if(recovery)return h+section('<form class="formbox" onsubmit="updatePassword(event)"><h3>Establece una nueva contraseña</h3><label class="field">Contraseña<input name="password" type="password" minlength="8" required></label><button class="btn">Guardar</button></form>');if(authBusy)return h+section(empty('Cargando cuenta…'));if(!user)return h+section(authForm());let content=accountTab==='compras'?ordersTable():accountTab==='solicitudes'?requestsTable():accountTab==='cursos'?(state.enrollments.length?state.enrollments.map(x=>'<div class="details"><b>'+esc(x.courses?.products?.name||'Curso inscrito')+'</b><p>'+esc(x.status==='active'?'Inscripción activa':'Acceso retirado')+'</p></div>').join(''):empty('Todavía no tienes cursos inscritos.')):empty('Las descargas autorizadas estarán disponibles al conectar R2.');return h+section('<div class="heading"><div><h2>Hola, '+esc(state.profile?.name||user.email)+'</h2><p class="muted">'+esc(user.email)+'</p></div><div class="row">'+(state.admin?btn('Administración','#admin'):'')+'<button class="tab" onclick="logout()">Cerrar sesión</button></div></div>'+tabs([['compras','Mis compras'],['descargas','Descargas'],['cursos','Mis cursos'],['solicitudes','Solicitudes']],accountTab,'setAccount')+content)}
+function account(){const h=heading('Área privada','Mi cuenta','Gestiona tus compras, formación y servicios técnicos.');if(recovery)return h+section('<form class="formbox" onsubmit="updatePassword(event)"><h3>'+(settingInvitePassword?'Crea tu contraseña para iniciar sesión':'Establece una nueva contraseña')+'</h3><label class="field">Contraseña<input name="password" type="password" minlength="8" required></label><button class="btn">Guardar</button></form>');if(authBusy)return h+section(empty('Cargando cuenta…'));if(!user)return h+section(authForm());let content=accountTab==='compras'?ordersTable():accountTab==='solicitudes'?requestsTable():accountTab==='cursos'?(state.enrollments.length?state.enrollments.map(x=>'<div class="details"><b>'+esc(x.courses?.products?.name||'Curso inscrito')+'</b><p>'+esc(x.status==='active'?'Inscripción activa':'Acceso retirado')+'</p></div>').join(''):empty('Todavía no tienes cursos inscritos.')):empty('Las descargas autorizadas estarán disponibles al conectar R2.');return h+section('<div class="heading"><div><h2>Hola, '+esc(state.profile?.name||user.email)+'</h2><p class="muted">'+esc(user.email)+'</p></div><div class="row">'+(state.admin?btn('Administración','#admin'):'')+'<button class="tab" onclick="logout()">Cerrar sesión</button></div></div>'+tabs([['compras','Mis compras'],['descargas','Descargas'],['cursos','Mis cursos'],['solicitudes','Solicitudes']],accountTab,'setAccount')+content)}
 function detail(id){const p=state.items.find(x=>x.id===id);if(!p)return;const m=document.querySelector('#modal');m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc(p.desc)+'</p><p class="price">'+esc(p.currency)+' '+numberVe(p.price)+'</p><div class="row"><button class="btn" onclick="add(\''+p.id+'\')">Agregar al carrito</button><a class="btn secondary" href="'+whats+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div>';m.showModal()}
 function add(id){state.cart.push(id);update();document.querySelector('#modal').close();toast('Producto agregado al carrito.')}
 function checkout(){toast('El proceso de pago está pendiente de configuración. Puedes consultar por WhatsApp.')}
@@ -128,5 +142,15 @@ function editRequest(id){const r=adminRequests.find(x=>x.id===id),m=document.que
 async function saveRequest(e,id){e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const {error}=await db.from('technical_requests').update({status:d.status,quote_amount:d.quote?Number(d.quote):null,updated_at:new Date().toISOString()}).eq('id',id).select('id').single();if(error){toast(errorVe(error));return}document.querySelector('#modal').close();await loadAdmin(true);toast('Solicitud actualizada.')}
 const originalRender=render;render=function(){originalRender();if(catalogError&&['inicio','tienda','calibraciones','academia'].includes(location.hash.slice(1)||'inicio'))app.insertAdjacentHTML('afterbegin',notice(esc(catalogError)));const results=document.querySelector('#results');if(results&&!results.children.length)results.innerHTML=empty('Próximamente se publicarán nuevos productos y cursos.');};
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);if(location.hash==='#admin'&&state.admin)loadAdmin()});
-db.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){recovery=true;location.hash='cuenta'}setTimeout(()=>syncUser(session),0)});
+db.auth.onAuthStateChange((event,session)=>{
+ if(invitationAccessToken && session?.access_token===invitationAccessToken){
+  invitationAccessToken=null;
+  settingInvitePassword=true;
+  recovery=true;
+  location.hash='cuenta';
+ }
+ if(event==='INITIAL_SESSION')invitationAccessToken=null;
+ if(event==='PASSWORD_RECOVERY'){recovery=true;location.hash='cuenta'}
+ setTimeout(()=>syncUser(session),0);
+});
 // Initial rendering is performed by design.js after the final home template is defined.
