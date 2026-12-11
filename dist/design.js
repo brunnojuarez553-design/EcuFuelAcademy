@@ -455,6 +455,47 @@ render();
     '<option value="">'+prompt+'</option>'+values.map(value=>'<option value="'+esc(value)+'" '+(selected===value?'selected':'')+'>'+esc(value)+'</option>').join('')+
     '<option value="'+manual+'" '+(selected===manual?'selected':'')+'>'+customLabel+'</option>';
 
+  const stageScenario = { original:'150', gain:'15' };
+  const formatPower = new Intl.NumberFormat('es-VE',{maximumFractionDigits:1});
+  function stageGraph(){
+    const original=Number(stageScenario.original), gain=Number(stageScenario.gain);
+    if(!stageScenario.original||!stageScenario.gain||!Number.isFinite(original)||
+       !Number.isFinite(gain)||original<1||original>3000||gain<0||gain>100){
+      return '<p>Ingresa una potencia original de 1 a 3.000 HP y una ganancia de 0 a 100 %.</p>';
+    }
+    const increase=original*gain/100, estimated=original+increase;
+    const maxGain=Math.max(20,Math.ceil(gain/10)*10);
+    const maxPower=Math.ceil(estimated/20)*20;
+    const x=p=>54+300*p/maxGain;
+    const y=hp=>167-136*hp/maxPower;
+    const n=value=>formatPower.format(value);
+    return '<div class="stage-metrics"><div><small>Potencia original</small><strong>'+n(original)+' HP</strong></div>'+
+      '<div><small>Con Stage 1</small><strong>'+n(estimated)+' HP</strong></div>'+
+      '<div><small>Ganancia estimada</small><strong>+'+n(increase)+' HP · +'+n(gain)+' %</strong></div></div>'+
+      '<svg viewBox="0 0 380 222" role="img" aria-label="'+esc('Simulación de '+n(original)+' a '+n(estimated)+' HP. Ganancia de '+n(gain)+' por ciento.')+'">'+
+      '<text x="54" y="17">Potencia (HP)</text>'+
+      [0,.25,.5,.75,1].map(step=>'<line class="stage-gridline" x1="54" x2="354" y1="'+y(step*maxPower)+'" y2="'+y(step*maxPower)+'"/>'+
+        '<text x="46" y="'+(y(step*maxPower)+4)+'" text-anchor="end">'+n(step*maxPower)+'</text>'+
+        '<text x="'+x(step*maxGain)+'" y="186" text-anchor="middle">'+n(step*maxGain)+' %</text>').join('')+
+      '<path class="stage-axis" d="M54 31V167H354"/><text x="204" y="210" text-anchor="middle">Ganancia de potencia (%)</text>'+
+      '<path class="stage-curve" pathLength="1" d="M '+x(0)+' '+y(original)+' L '+x(gain)+' '+y(estimated)+'"/>'+
+      '<circle cx="'+x(0)+'" cy="'+y(original)+'" r="4"/><circle class="stage-target" cx="'+x(gain)+'" cy="'+y(estimated)+'" r="5"/></svg>';
+  }
+  function stagePanel(){
+    if(solution.service!=='Stage 1'||!solution.model)return '';
+    const vehicle=solution.model===manual?'Vehículo personalizado':solution.brand+' '+solution.model;
+    return '<section class="stage-simulator"><h3>Simulador Stage 1</h3><p>'+esc(vehicle)+' · Los valores iniciales son ejemplos editables, sin datos verificados para este vehículo.</p>'+
+      '<div class="formgrid"><label class="field">Potencia original (HP)<input type="number" min="1" max="3000" step="any" data-stage-value="original" value="'+esc(stageScenario.original)+'"></label>'+
+      '<label class="field">Ganancia estimada (%)<input type="number" min="0" max="100" step="any" data-stage-value="gain" value="'+esc(stageScenario.gain)+'"></label></div>'+
+      '<div data-stage-graph aria-live="polite">'+stageGraph()+'</div></section>';
+  }
+  app.addEventListener('input',event=>{
+    const input=event.target.closest('[data-stage-value]');
+    if(!input)return;
+    stageScenario[input.dataset.stageValue]=input.value;
+    input.closest('.stage-simulator').querySelector('[data-stage-graph]').innerHTML=stageGraph();
+  });
+
   function solutionPanel(){
     return '<section id="vehicle-solutions" style="margin-block:0 26px"><div class="heading"><div><h2>Soluciones de calibración</h2><p>Elige un servicio y busca por marca y modelo.</p></div></div>'+
       '<div class="shop-kinds">'+services.map(service=>'<button type="button" class="shop-kind '+(solution.service===service?'selected':'')+'" data-vehicle-service="'+esc(service)+'" aria-pressed="'+(solution.service===service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><strong>'+esc(service)+'</strong></button>').join('')+'</div>'+
@@ -463,7 +504,7 @@ render();
         (solution.brand===manual?'<label class="field">Nombre de la marca<input name="customBrand" required maxlength="100"></label>':'')+
         '<label class="field">Modelo<select name="model" required '+(!solution.brand?'disabled':'')+'>'+options(sortLabels(vehicleModels.get(solution.brand)||[]),solution.model,'Selecciona el modelo','Otro modelo')+'</select></label>'+
         (solution.model===manual?'<label class="field">Nombre del modelo<input name="customModel" required maxlength="100"></label>':'')+
-        '<div class="row"><button class="btn" type="submit">Buscar solución</button></div></form><div data-vehicle-solution-results role="status"></div>':'')+'</section>';
+        '<div class="row"><button class="btn" type="submit">Buscar solución</button></div></form><div data-vehicle-solution-results role="status"></div>'+stagePanel():'')+'</section>';
   }
 
   function refreshSolutionPanel(panel,focusSelector){
@@ -550,6 +591,21 @@ render();
   const normalize = value => value.toLowerCase().replace(/[^a-z0-9]/g,'');
   const style = document.createElement('style');
   style.textContent = `
+    .stage-simulator{margin:20px 0;padding:clamp(16px,3vw,28px);border-radius:14px;background:var(--panel);color:var(--white)}
+    .stage-simulator p,.stage-metrics small{color:var(--steel)}
+    .stage-simulator svg{display:block;width:100%;max-width:620px;margin:12px auto 0;overflow:visible}
+    .stage-simulator svg text{fill:var(--steel);font-size:11px}
+    .stage-metrics{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:14px}
+    .stage-metrics small,.stage-metrics strong{display:block}
+    .stage-metrics strong{font-size:clamp(16px,2.4vw,23px)}
+    .stage-gridline{stroke:#35475b}
+    .stage-axis{fill:none;stroke:var(--steel)}
+    .stage-curve{fill:none;stroke:var(--orange);stroke-width:3;stroke-linecap:round;stroke-dasharray:1;animation:stage-draw 750ms ease-out both}
+    .stage-simulator circle{fill:var(--white)}
+    .stage-simulator .stage-target{fill:var(--orange);animation:stage-point 750ms ease-out both}
+    @keyframes stage-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+    @keyframes stage-point{0%,70%{opacity:0}to{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.stage-curve,.stage-simulator .stage-target{animation:none}}
     #stock-catalog .stock-nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block:14px}
     #stock-catalog .stock-nav button{background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline;cursor:pointer}
     #stock-catalog .stock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:16px}
