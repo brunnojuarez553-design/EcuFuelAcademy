@@ -179,3 +179,75 @@
     justify-content: center;
   }
 }
+
+/* Keep intrinsic widths of file pickers and selects inside their tracks. */
+@media (max-width: 850px) {
+  .tech-form-layout { grid-template-columns: minmax(0,1fr); }
+  .tech-form-layout > *, .formgrid > *, .tech-form-heading > div,
+  .tech-file-placeholder > div, .auth-layout > *, .filters > *,
+  .workspace-content .row > *, .field, .formbox {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .tech-file-placeholder > div { flex: 1 1 0%; }
+  main :is(input,textarea,select) {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    scroll-margin-top: 100px;
+  }
+  main :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+    font-size: 16px !important;
+  }
+  main input[type=file] {
+    display: block;
+    width: 100%;
+    padding: 6px 0;
+    text-overflow: ellipsis;
+  }
+  main input[type=file]::file-selector-button {
+    max-width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    background: #142536;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    white-space: normal;
+  }
+  .tech-form textarea[name=motor] {
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    field-sizing: content;
+    min-height: 3.2em;
+  }
+  .tech-form .row .btn { min-height: 46px; }
+  .workspace-content, .tech-aside, .tech-form { overflow-wrap: anywhere; }
+}
+@media (max-width: 600px) {
+  .tech-form-layout .tech-form, .workspace-content, .tech-form-layout .tech-aside {
+    padding: 16px;
+  }
+  .tech-form .formgrid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0 10px;
+    margin-bottom: 0;
+  }
+  .tech-form .formgrid > :nth-child(n+3) { grid-column: 1 / -1; }
+  .tech-form .field { margin-bottom: 14px; font-size: 14px; }
+  .tech-form .field :is(input,textarea) { padding: 11px; min-height: 46px; }
+  .tech-form-heading { gap: 10px; margin: 10px 0 16px; }
+  .tech-form-heading > span { width: 36px; height: 36px; font-size: 14px; }
+  .tech-form-heading h2 { font-size: 23px; }
+  .tech-file-placeholder { padding: 12px; gap: 8px; }
+  .tech-form > .row { gap: 8px; }
+  .tech-form > .row .btn { flex: 1 0 auto; padding: 12px; font-size: 14px; }
+  .filters input, .filters select { min-width: 0; flex: 1 1 100%; }
+  main .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 365px) {
+  header .nav { padding-inline: 10px; }
+  header .brand .brand-artword { width: clamp(78px,25vw,92px); }
+  .tech-file-placeholder > svg { display: none; }
+  .tech-form > .row .btn { width: 100%; }
+}
