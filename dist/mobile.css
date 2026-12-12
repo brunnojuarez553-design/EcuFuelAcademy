@@ -314,3 +314,16 @@ body[data-page=cuenta] .client-hub .my-focus .eyebrow{color:#ff944e}
  .garage-editor .row>*{flex:1 1 auto}
 }
 @media(max-width:360px){.client-hub .my-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ecu-settings{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+.ecu-settings>div,.ecu-settings form,[data-pricing] form{display:grid;gap:16px;min-width:0;width:100%;max-width:100%;margin:0}
+.ecu-settings :is(label,input,.formgrid),[data-pricing] :is(label,input,select,.formgrid){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ecu-settings input[type=checkbox],[data-pricing] input[type=checkbox]{width:18px;height:18px;min-height:0;vertical-align:middle;accent-color:#df580d}
+.ecu-settings h3,[data-pricing] h3{margin:0}
+.ecu-profile-link,.ecu-avatar{display:inline-flex;align-items:center;gap:8px}
+.ecu-profile-link img,.ecu-avatar img,.ecu-avatar svg{width:32px;height:32px;border-radius:50%}
+.ecu-avatar :is(img,svg){width:68px;height:68px;background:#eef2f6;padding:3px}
+[data-pricing]{margin-bottom:24px;min-width:0}
+.draft-preview{max-height:190px;overflow:auto;background:#eef3f8;color:#142537;border-radius:12px;font-size:14px}
+.draft-preview div{padding:10px 14px;border-bottom:1px solid #dae1e9;overflow-wrap:anywhere}
+@media(max-width:800px){.ecu-settings,.ecu-settings .formgrid,[data-pricing] .formgrid{grid-template-columns:minmax(0,1fr)}.ecu-settings form,[data-pricing] form{padding:16px}.client-hub .my-head .row{flex-wrap:wrap}.client-hub .my-head{overflow-wrap:anywhere}}

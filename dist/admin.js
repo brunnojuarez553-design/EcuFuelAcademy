@@ -20,7 +20,7 @@ async function adminWrite(table,id,payload){if(!state.admin)throw Error('Se requ
 async function loadAdmin(force=false){
  if(!state.admin||!user||adminLoading||(!force&&adminLoadedFor===user.id))return;
  const owner=user.id;adminLoading=true;adminLoadError='';render();
- try{const jobs=[['categories','categories','*'],['courses','courses','*'],['modules','course_modules','*'],['lessons','lessons','*'],['profiles','profiles','*'],['enrollments','enrollments','*'],['orders','orders','*,order_items(name_snapshot,quantity)'],['requests','technical_requests','*']];
+ try{const jobs=[['categories','categories','*'],['courses','courses','*'],['modules','course_modules','*'],['lessons','lessons','*'],['profiles','profiles','id,full_name,phone,created_at'],['enrollments','enrollments','*'],['orders','orders','*,order_items(name_snapshot,quantity)'],['requests','technical_requests','*']];
  const records=await Promise.all(jobs.map(async([k,t,s])=>[k,await get(t,s)]));const products=await get('products','*,categories(name)');
  if(!state.admin||user?.id!==owner)return;
  records.forEach(([k,v])=>adminData[k]=v);adminItems=products.map(productView);state.items=adminItems.filter(p=>p.active);adminRequests=adminData.requests;adminOrders=adminData.orders;adminLoadedFor=owner;
@@ -80,7 +80,7 @@ function adminOverview(){
 }
 function adminSection(){
  if(adminTab==='resumen')return adminOverview();
- if(adminTab==='stock')return stockLookupForm();
+ if(adminTab==='stock')return '<div data-pricing></div>'+stockLookupForm();
  if(adminTab==='categorias')return adminTable(['Nombre','Tipo','Estado','Acción'],matchesAdmin(adminData.categories,['name','slug','kind']).map(c=>[esc(c.name),esc(categoryKinds[c.kind]),adminStatus(c.active),adminEdit('category',c.id)]),'Todavía no hay categorías.');
  if(adminTab==='clientes')return adminTable(['Nombre','Teléfono','Fecha de registro'],matchesAdmin(adminData.profiles,['full_name','phone','id']).map(p=>[esc(p.full_name||'Sin nombre'),esc(p.phone||'—'),esc(new Date(p.created_at).toLocaleDateString('es-VE'))]),'Todavía no hay clientes registrados.');
  if(adminTab==='inscripciones')return adminTable(['Alumno','Curso','Estado','Acción'],adminData.enrollments.filter(e=>[profileName(e.user_id),courseName(e.course_id),e.status].some(v=>v.toLowerCase().includes(adminSearch))).map(e=>[esc(profileName(e.user_id)),esc(courseName(e.course_id)),adminStatus(e.status==='active','Activa','Acceso retirado'),'<button class="tab" onclick="toggleEnrollment(\''+e.user_id+'\',\''+e.course_id+'\')">'+(e.status==='active'?'Retirar acceso':'Restablecer acceso')+'</button>']),'Todavía no hay inscripciones.');
@@ -394,3 +394,51 @@ function editMedia(id){
  m.innerHTML='<button class="tab" style="float:right" onclick="this.closest(\'dialog\').close()">Cerrar</button><h3>Recursos de la lección</h3><div data-media-editor>Cargando…</div>';
  m.showModal();lessonMedia(m.querySelector('[data-media-editor]'),id,true);
 }
+
+;(()=>{
+ const before=render;
+ render=function(...args){
+ before(...args);
+ const host=app.querySelector('[data-pricing]');
+ if(host&&state.admin&&user)pricing(host,user.id)
+ };
+ async function pricing(host,id){
+ host.textContent='Consultando precios…';
+ const table='stock_price_drafts',rows=window.ecuStockRows;
+ const r=await db.from(table).select('reference_key,usd').limit(1000);
+ if(!host.isConnected)return;
+ if(r.error){host.textContent='No se pudieron consultar los precios.';return}
+ const prices=new Map(r.data.map(a=>[a.reference_key,a.usd]));
+ const options=list=>[...new Set(list)].sort().map(v=>'<option>'+esc(v)+'</option>').join('');
+ host.innerHTML=`<form class="formbox"><h3>Precios por lote</h3><p>Borradores privados. Guardar un precio no activa las compras.</p>
+ <div class="formgrid"><label class="field">Marca<select name="brand"><option value="">Todas</option>${options(rows.map(a=>a[0]))}</select></label>
+ <label class="field">Modelo<select name="model"></select></label>
+ <label class="field">Motor o referencia<input name="term" type="search"></label>
+ <label class="field">Precio unitario en USD<input name="usd" type="number" min="0.01" max="99999999.99" step="0.01" required></label></div>
+ <label><input type="checkbox" name="empty" checked> Solo referencias sin precio</label>
+ <strong></strong><div class="draft-preview"></div><button class="btn">Revisar lote</button><output role="status"></output></form>`;
+ const f=host.querySelector('form'),{brand,model,term,usd,empty}=f.elements,b=f.querySelector('button'),out=f.querySelector('output');
+ let batch=[];
+ function filter(e){
+ const group=rows.filter(a=>!brand.value||a[0]===brand.value);
+ if(!e||e.target===brand)model.innerHTML='<option value="">Todos</option>'+options(group.map(a=>a[1]));
+ batch=group.filter(a=>(!model.value||a[1]===model.value)&&a.join(' ').toLowerCase().includes(term.value.trim().toLowerCase())&&(!empty.checked||!prices.has(JSON.stringify(a))));
+ f.querySelector('strong').textContent=batch.length+' de '+rows.length+' referencias seleccionadas';
+ f.querySelector('.draft-preview').innerHTML=batch.map(a=>'<div>'+esc(a[0]+' · '+a[2]+' · '+a[3])+' — '+(prices.has(JSON.stringify(a))?'USD '+prices.get(JSON.stringify(a)):'Sin precio')+'</div>').join('');
+ b.disabled=!batch.length;out.textContent=''
+ }
+ filter();f.oninput=filter;
+ f.onsubmit=async e=>{
+ e.preventDefault();if(!batch.length||b.disabled||user?.id!==id)return;
+ const price=usd.valueAsNumber,count=batch.filter(a=>prices.has(JSON.stringify(a))).length;
+ if(!confirm('¿Guardar USD '+price.toFixed(2)+' por referencia en '+batch.length+' registros? Se reemplazarán '+count+' precios anteriores.'))return;
+ const data=batch.map(a=>({reference_key:JSON.stringify(a),usd:price}));
+ for(const el of f.elements)el.disabled=true;
+ try{
+ const saved=await db.from(table).upsert(data);if(saved.error)throw saved.error;
+ data.forEach(a=>prices.set(a.reference_key,a.usd));usd.value='';filter();out.textContent=data.length+' precios guardados en borrador.'
+ }catch{out.textContent='No se pudo confirmar el lote. Actualiza los datos antes de reintentar.'}
+ finally{for(const el of f.elements)el.disabled=false;b.disabled=!batch.length}
+ }
+ }
+})();

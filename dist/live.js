@@ -14,7 +14,7 @@ const [p,a,o,r,en]=await Promise.all([db.from('profiles').select('*').eq('id',cu
 if(user?.id!==current)return;
 for(const x of [p,a,o,r,en])if(x.error)throw x.error;
 if(!p.data){const result=await db.from('profiles').insert({id:current,full_name:String(user.user_metadata?.full_name||'')});if(result.error&&result.error.code!=='23505')throw result.error;}
-state.profile={name:p.data?.full_name||user.user_metadata?.full_name||user.email,email:user.email};state.admin=!!a.data;
+state.profile={...p.data,name:p.data?.full_name||user.user_metadata?.full_name||user.email,email:user.email};state.admin=!!a.data;
 state.orders=(o.data||[]).map(x=>({...x,items:x.order_items.map(i=>i.name_snapshot+' × '+i.quantity)}));state.requests=r.data||[];state.enrollments=en.data||[];
 }catch(e){authError='No pudimos cargar todos los datos de tu cuenta.'}finally{if(user?.id===current){authBusy=false;await refreshCatalog()}}}
 function changeAuth(mode){authMode=mode;authError='';render()}
