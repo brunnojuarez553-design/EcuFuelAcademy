@@ -416,11 +416,81 @@ render();
   const lesson=room.flat.find(x=>x.id===room.selected),done=room.flat.filter(x=>room.completed.get(x.id)?.completed).length,pct=room.flat.length?Math.round(done/room.flat.length*100):0;
   return '<div class="academy-room-head"><div><div class="eyebrow">Aula virtual</div><h2>'+esc(room.course?.products?.name||'Mi curso')+'</h2></div><button class="btn secondary" data-academy-action="back">Volver a mis cursos</button></div><div class="academy-room"><aside class="academy-sidebar"><h3>Contenido del curso</h3><p>'+done+' de '+room.flat.length+' lecciones completadas</p><div class="academy-progress"><span style="width:'+pct+'%"></span></div><b>'+pct+'% completado</b>'+room.groups.map((m,i)=>'<div class="academy-module"><h4>Módulo '+(i+1)+' · '+esc(m.title)+'</h4>'+m.lessons.map(l=>'<button class="academy-lesson '+(l.id===room.selected?'selected':'')+'" data-academy-action="lesson" data-academy-id="'+esc(l.id)+'"><span>'+ (room.completed.get(l.id)?.completed?'✓':'▷')+'</span><span>'+esc(l.title)+'</span></button>').join('')+'</div>').join('')+'</aside><div class="academy-player">'+(lesson?'<div class="academy-lesson-content"><div class="eyebrow">Lección</div><h2>'+esc(lesson.title)+'</h2><div data-lesson-media>Cargando recursos…</div><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(lesson.description||'')+'</p><div class="row">'+('<button class="btn secondary" data-academy-action="complete" '+(room.completed.get(lesson.id)?.completed?'disabled':'')+'>'+ (room.completed.get(lesson.id)?.completed?'Completada':'Marcar como estudiada')+'</button>')+'<button class="btn" data-academy-action="next" '+(room.flat.indexOf(lesson)>=room.flat.length-1?'disabled':'')+'>Siguiente lección</button></div></div>':'<div class="academy-lesson-content"><h3>Todavía no hay lecciones publicadas.</h3></div>')+'</div></div>';
  }
+ accountTab='resumen';
+ const myDate=d=>d?new Date(d).toLocaleDateString('es-VE',{day:'numeric',month:'short',year:'numeric'}):'';
+ const myVehicle=r=>esc([r.vehicle_make,r.vehicle_model,r.vehicle_year].filter(Boolean).join(' '));
+ const goTab=(t,label)=>'<button class="tab" data-private-tab="'+t+'">'+label+'</button>';
+ const detailButton=(r,label)=>'<button class="btn" data-tech-action="view" data-tech-id="'+esc(r.id)+'">'+label+'</button>';
+ const deliveryRows=()=>state.requests.filter(r=>r.status==='delivered').sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
+ const activeRows=()=>state.requests.filter(r=>!['delivered','cancelled'].includes(r.status)).sort((a,b)=>Date.parse(b.updated_at)-Date.parse(a.updated_at));
+ const myCourses=()=>state.enrollments.filter(e=>e.status==='active');
+ function clientHome(){
+  const active=activeRows(),sent=deliveryRows(),courses=myCourses();
+  const stats=[['solicitudes','Solicitudes abiertas',active.length,'tool'],['descargas','Entregas',sent.length,'file'],['cursos','Cursos activos',courses.length,'academy'],['compras','Pedidos',state.orders.length,'cart']];
+  const r=active.find(x=>x.status==='quoted')||active[0]||sent[0],course=courses[0];
+  return `<div class="my-stats">${stats.map(([tab,label,n,i])=>`<button data-private-tab="${tab}">${icon(i)}<strong>${n}</strong><span>${label}</span></button>`).join('')}</div>
+  <div class="my-grid">
+  <article class="my-card my-focus"><div class="eyebrow">Centro de calibraciones</div>
+  ${r?`<small>#${esc(r.id.slice(0,8).toUpperCase())} · ${esc(statuses[r.status]||'Pendiente')} · ${myDate(r.updated_at||r.created_at)}</small>
+  <h2>${myVehicle(r)}</h2><p>${esc(r.engine||'')}${r.ecu?' · ECU '+esc(r.ecu):''}</p>
+  ${r.quote_amount!=null?'<b>Cotización · '+esc(r.quote_currency||'USD')+' '+numberVe(r.quote_amount)+'</b>':''}
+  <div class="row">${detailButton(r,r.status==='quoted'?'Revisar cotización':r.status==='delivered'?'Ver entrega':'Ver solicitud y chat')}${goTab('solicitudes','Ver todas')}</div>`:
+  '<h2>Solicita una calibración</h2><p>Envíanos los datos de tu vehículo. Aquí podrás revisar la cotización y conversar con el técnico.</p><div class="row">'+btn('Nueva solicitud','#solicitud')+'</div>'}</article>
+  <article class="my-card"><div class="eyebrow">Academia</div>
+  ${course?`<h2>${esc(course.courses?.products?.name||'Mi curso')}</h2><p>Abre el aula para continuar desde tu última lección.</p><div class="row"><button class="btn" data-resume-course="${esc(course.course_id)}">Entrar al aula</button>${goTab('cursos','Mis cursos')}</div>`:
+  '<h2>Capacitación en línea</h2><p>Cuando te inscribas, aquí encontrarás tus clases y materiales de apoyo.</p><div class="row">'+btn('Explorar academia','#academia',true)+'</div>'}</article></div>`;
+ }
+ function purchases(){
+  return '<h2>Mis compras</h2>'+(state.orders.length?'<div class="my-grid">'+state.orders.map(o=>`<article class="my-card"><small>Pedido #${esc(o.id.slice(0,8).toUpperCase())} · ${myDate(o.created_at)}</small><b>${esc(statuses[o.status]||'Pendiente')}</b><div>${(o.items||[]).map(esc).join('<br>')}</div><strong>Total · ${esc(o.currency||'USD')} ${numberVe(o.total)}</strong></article>`).join('')+'</div>':empty('Todavía no tienes pedidos.')+btn('Explorar tienda','#tienda'));
+ }
+ function downloads(){
+  const sent=deliveryRows();
+  return '<h2>Mis descargas</h2><p>Archivos finales de tus calibraciones. Los materiales de estudio están en Mis cursos.</p>'+(sent.length?'<div class="my-grid">'+sent.map(r=>`<article class="my-card"><small>Solicitud #${esc(r.id.slice(0,8).toUpperCase())} · ${myDate(r.updated_at)}</small><h3>${myVehicle(r)}</h3><div data-delivery="${esc(r.id)}"><button class="btn" data-show-files>Ver archivos</button></div><div>${detailButton(r,'Ver solicitud y chat')}</div></article>`).join('')+'</div>':empty('Aún no tienes calibraciones entregadas.')+goTab('solicitudes','Ver solicitudes'));
+ }
+ async function deliveryAction(button){
+  const wrap=button.closest('[data-delivery]'),requestId=wrap.dataset.delivery,owner=user.id;
+  if(!deliveryRows().some(r=>r.id===requestId))return;
+  button.disabled=true;
+  try{
+   if(button.dataset.file){
+    const res=await requestFileAction({action:'download',requestId,assetId:button.dataset.file});
+    const blob=await res.blob();if(owner!==user?.id||!wrap.isConnected)return;
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=button.dataset.label;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+   }else{
+    const {data,error}=await db.rpc('list_request_files',{p_request:requestId});if(error)throw error;
+    if(owner!==user?.id||!wrap.isConnected)return;
+    const files=data.filter(x=>x.purpose==='delivery');
+    wrap.innerHTML=files.length?files.map(x=>`<button class="tab" data-file="${esc(x.id)}" data-label="${esc(x.label)}">${icon('file')} Descargar · ${esc(x.label)} (${Math.ceil(x.size_bytes/1024)} KB)</button>`).join(''):'No hay archivos disponibles. Consulta al técnico en el chat.';
+   }
+  }catch{toast('No pudimos abrir el archivo. Actualiza tu cuenta e intenta de nuevo.')}finally{button.disabled=false}
+ }
+ async function refreshClient(b){
+  const owner=user.id;b.disabled=true;b.textContent='Actualizando…';
+  try{
+   const [r,o,e]=await Promise.all([db.from('technical_requests').select('*').eq('user_id',owner).order('created_at',{ascending:false}),db.from('orders').select('*,order_items(name_snapshot,quantity)').eq('user_id',owner).order('created_at',{ascending:false}),db.from('enrollments').select('*,courses(products(name))').eq('user_id',owner)]);
+   if(user?.id!==owner||!b.isConnected)return;
+   if(r.error||o.error||e.error)throw Error();
+   state.requests=r.data;state.orders=o.data.map(x=>({...x,items:(x.order_items||[]).map(i=>i.name_snapshot+' × '+i.quantity)}));state.enrollments=e.data;
+   render();toast('Cuenta actualizada.');
+  }catch{toast('No pudimos actualizar tu cuenta.')}finally{b.disabled=false;b.textContent='Actualizar'}
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('.client-hub button');if(!b||!user)return;
+  if(b.dataset.privateTab){room=null;roomSeq++;setAccount(b.dataset.privateTab);app.querySelector('.my-nav')?.scrollIntoView({block:'start'})}
+  else if(b.dataset.resumeCourse){accountTab='cursos';openRoom(b.dataset.resumeCourse).then(()=>app.querySelector('.academy-room-head')?.scrollIntoView({block:'start'}))}
+  else if(b.closest('[data-delivery]'))deliveryAction(b);
+  else if(b.hasAttribute('data-refresh-client'))refreshClient(b);
+ });
  account=function(){
-  if(!user||authBusy||recovery||accountTab!=='cursos')return baseAccount();
-  if(room&&(room.owner!==user.id||!activeEnrollment(room.id))){room=null;roomSeq++}
-  const content=room?classroom():'<div class="academy-my-head"><div><h3>Mis cursos</h3><p class="muted">Consulta los cursos en los que estás inscrito.</p></div>'+btn('Explorar academia','#academia',true)+'</div>'+(state.enrollments.length?'<div class="academy-my-grid">'+state.enrollments.map(e=>'<article class="academy-my-card">'+icon('academy')+'<div><h3>'+esc(e.courses?.products?.name||'Curso inscrito')+'</h3><p>'+esc(e.status==='active'?'Inscripción activa':'Acceso no disponible')+'</p></div><button class="btn" data-academy-action="open" data-academy-id="'+esc(e.course_id)+'" '+(e.status!=='active'?'disabled':'')+'>Entrar al aula</button></article>').join('')+'</div>':empty('Todavía no tienes cursos inscritos.'));
-  return heading('Área privada','Mi cuenta','Gestiona tus compras, formación y servicios técnicos.')+section('<div class="heading"><div><h2>Hola, '+esc(state.profile?.name||user.email)+'</h2><p class="muted">'+esc(user.email)+'</p></div><div class="row">'+(state.admin?btn('Administración','#admin'):'')+'<button class="tab" onclick="logout()">Cerrar sesión</button></div></div>'+tabs([['compras','Mis compras'],['descargas','Descargas'],['cursos','Mis cursos'],['solicitudes','Solicitudes']],accountTab,'setAccount')+content);
+  if(!user||authBusy||recovery){if(!user)accountTab='resumen';return baseAccount()}
+  if(room&&(accountTab!=='cursos'||room.owner!==user.id||!activeEnrollment(room.id))){room=null;roomSeq++}
+  const content=accountTab==='resumen'?clientHome():accountTab==='compras'?purchases():accountTab==='descargas'?downloads():accountTab==='solicitudes'?requestsTable():room?classroom():'<div class="academy-my-head"><div><h3>Mis cursos</h3><p class="muted">Consulta los cursos en los que estás inscrito.</p></div>'+btn('Explorar academia','#academia',true)+'</div>'+(state.enrollments.length?'<div class="academy-my-grid">'+state.enrollments.map(e=>'<article class="academy-my-card">'+icon('academy')+'<div><h3>'+esc(e.courses?.products?.name||'Curso inscrito')+'</h3><p>'+esc(e.status==='active'?'Inscripción activa':'Acceso no disponible')+'</p></div><button class="btn" data-academy-action="open" data-academy-id="'+esc(e.course_id)+'" '+(e.status!=='active'?'disabled':'')+'>Entrar al aula</button></article>').join('')+'</div>':empty('Todavía no tienes cursos inscritos.'));
+  const nav=[['resumen','Resumen'],['solicitudes','Solicitudes'],['descargas','Descargas'],['cursos','Mis cursos'],['compras','Mis compras']];
+  return section(`<div class="client-hub">
+   <div class="my-head"><div><div class="eyebrow">Mi cuenta</div><h1>Hola, ${esc((state.profile?.name!==user.email&&state.profile?.name)||user.email?.split('@')[0])}</h1><small>${esc(user.email)}</small></div>
+   <div class="row">${state.admin?btn('Administración','#admin'):''}<button class="tab" data-refresh-client>Actualizar</button><button class="tab" onclick="logout()">Cerrar sesión</button></div></div>
+   <nav class="my-nav" aria-label="Mi cuenta">${nav.map(([key,label])=>`<button data-private-tab="${key}" ${accountTab===key?'aria-current="page"':''}>${label}</button>`).join('')}</nav>
+   ${authError?'<p role="alert">'+esc(authError)+'</p>':''}${content}</div>`);
  };
  const prevRender=render;render=function(){if(!user&&room){room=null;roomSeq++}prevRender();refreshResults();
   const dest=app.querySelector('[data-lesson-media]');
