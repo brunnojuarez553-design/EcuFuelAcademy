@@ -231,3 +231,98 @@ app.addEventListener('click', async event => {
   button.disabled=false;
  }
 });
+
+;(()=>{
+ const cart=document.getElementById('cartIcon');
+ const bell=document.createElement('button'), panel=document.createElement('dialog');
+ bell.className='iconbtn';bell.id='ecu-bell';bell.type='button';bell.hidden=true;
+ bell.setAttribute('aria-haspopup','dialog');
+ bell.innerHTML='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21q2 2 4 0M12 2v1"/></svg><b></b>';
+ cart.before(bell);
+ panel.id='ecu-notices';panel.setAttribute('aria-labelledby','notice-heading');
+ panel.innerHTML=`<style>
+ #ecu-bell{position:relative}
+ #ecu-bell[hidden],#ecu-bell b:empty,#ecu-notices [hidden]{display:none}
+ #ecu-bell b{position:absolute;top:-6px;right:-5px;min-width:19px;border-radius:20px;padding:2px 4px;background:#ff812f;color:#101a27;font:800 12px/15px sans-serif}
+ #ecu-notices{width:min(440px,94vw);max-height:80dvh;padding:0;color:#132437;background:#f3f6f9;border:0}
+ #ecu-notices .nt-top{position:sticky;top:0;background:#122235;color:white;padding:16px;display:flex;align-items:center;justify-content:space-between}
+ #ecu-notices h2{font-size:29px;margin:0;color:white}
+ #ecu-notices button{cursor:pointer}
+ #ecu-notices .nt-row{display:block;width:100%;text-align:left;background:white;border:0;border-left:4px solid transparent;border-bottom:1px solid #dae1ec;padding:16px;color:#26394b;font:inherit}
+ #ecu-notices .nt-row.unread{border-left-color:#ff7425;background:#fff7ef}
+ #ecu-notices .nt-row:hover{background:#edf2f7}
+ #ecu-notices small{display:block;color:#506278;margin-top:5px}
+ #ecu-notices .nt-action{min-height:46px;background:transparent;border:none;color:#983d09;font-weight:700;padding:10px 18px}
+ #ecu-notices p{padding:0 18px;color:#34475c}
+ @media(max-width:1220px){header:has(#ecu-bell:not([hidden])) .nav{gap:6px}header:has(#ecu-bell:not([hidden])) .actions .account-label{display:none}}
+ @media(min-width:901px) and (max-width:970px){header:has(#ecu-bell:not([hidden])) .brand-artword{width:114px}}
+ @media(max-width:600px){
+ header:has(#ecu-bell:not([hidden])) .nav{padding-inline:10px}
+ header:has(#ecu-bell:not([hidden])) .brand-artword{width:clamp(75px,calc(100vw - 255px),120px)}
+ header:has(#ecu-bell:not([hidden])) .actions{gap:4px}
+ header:has(#ecu-bell:not([hidden])) .actions :is(.iconbtn,.btn){width:41px;height:44px;padding:7px;min-width:0}
+ }
+ @media(max-width:354px){header:has(#ecu-bell:not([hidden])) .brand-emblem{display:none}}
+ </style><div class="nt-top"><h2 id="notice-heading">Notificaciones</h2><button class="iconbtn" aria-label="Cerrar" type="button">×</button></div><button class="nt-action" hidden>Marcar todas como leídas</button><div class="nt-items"></div><p role="status"></p><button class="nt-action" hidden>Ver más</button>`;
+ document.body.append(panel);
+ const [close,all,more]=panel.querySelectorAll('button'),items=panel.querySelector('.nt-items'),info=panel.querySelector('p');
+ const labels={received:'Nueva solicitud técnica',quoted:'Cotización disponible',delivered:'Archivo listo para descargar'};
+ let owner=null,version=0,limit=12;
+ function badge(n){bell.lastChild.textContent=n>99?'99+':n||'';bell.setAttribute('aria-label','Notificaciones, '+n+' sin leer');all.hidden=!n}
+ async function refresh(){
+  const id=owner,seq=++version,open=panel.open;
+  if(!id||id!==user?.id)return;
+  const query=db.from('ecu_notifications').select('id,ticket,kind,created_at,is_read',{count:'exact'}).eq('recipient',id);
+  const {data,count,error}=await (open?query.order('created_at',{ascending:false}).order('id').limit(limit):query.eq('is_read',false).limit(1));
+  if(seq!==version||id!==user?.id)return;
+  if(error){info.textContent='No pudimos cargar los avisos. Vuelve a intentarlo.';return}
+  if(!open){badge(count);return}
+  if(!panel.open)return;
+  const unread=await db.from('ecu_notifications').select('id',{count:'exact',head:true}).eq('recipient',id).eq('is_read',false);
+  if(seq!==version||id!==user?.id||!panel.open)return;
+  if(!unread.error)badge(unread.count);
+  info.textContent=data.length?'':'No tienes notificaciones por ahora.';
+  more.hidden=count<=data.length;
+  items.innerHTML=data.map(n=>`<button class="nt-row ${n.is_read?'':'unread'}" data-id="${n.id}" data-ticket="${n.ticket}" data-kind="${n.kind}"><strong>${labels[n.kind]}</strong><small>${n.is_read?'':'Sin leer · '}#${n.ticket.slice(0,8).toUpperCase()} · ${new Date(n.created_at).toLocaleString('es-VE',{dateStyle:'short',timeStyle:'short'})}</small></button>`).join('');
+ }
+ function sync(){
+  const id=user?.id||null;
+  if(owner===id)return;
+  owner=id;version++;panel.close();items.replaceChildren();badge(0);bell.hidden=!id;
+  if(id)refresh();
+ }
+ const previous=render;
+ render=function(...args){previous(...args);sync()};
+ sync();
+ bell.onclick=()=>{limit=12;info.textContent='Cargando avisos…';items.replaceChildren();more.hidden=true;panel.showModal();refresh()};
+ close.onclick=()=>panel.close();
+ panel.onclose=()=>refresh();
+ more.onclick=()=>{limit+=12;refresh()};
+ async function mark(key){
+  const uid=owner;
+  if(!uid||uid!==user?.id)return false;
+  let q=db.from('ecu_notifications').update({is_read:true}).eq('recipient',uid).eq('is_read',false);
+  const {error}=await (key?q.eq('id',key):q);
+  if(uid!==owner||uid!==user?.id)return false;
+  if(error){info.textContent='No se pudo guardar la lectura.';return false}
+  return true;
+ }
+ all.onclick=async()=>{if(await mark())refresh()};
+ items.onclick=async e=>{
+  const row=e.target.closest('[data-ticket]');if(!row||row.dataset.techAction)return;
+  const {ticket,id,kind}=row.dataset,uid=owner,manage=kind==='received';
+  const {data,error}=await db.from('technical_requests').select('*').eq('id',ticket).single();
+  if(!panel.open||uid!==owner||uid!==user?.id)return;
+  if(error||!data||(manage&&!state.admin)){info.textContent='Esta solicitud ya no está disponible.';return}
+  if(!await mark(id)||!panel.open)return;
+  panel.close();
+  if(manage){adminRequests=[data,...adminRequests.filter(r=>r.id!==ticket)];editRequest(ticket)}
+  else{
+   state.requests=[data,...state.requests.filter(r=>r.id!==ticket)];
+   row.dataset.techAction='view';row.dataset.techId=ticket;
+   row.click();delete row.dataset.techAction;
+  }
+ };
+ setInterval(()=>{if(owner&&!document.hidden&&!panel.open)refresh()},60000);
+ window.addEventListener('focus',()=>{sync();if(!panel.open)refresh()});
+})();
