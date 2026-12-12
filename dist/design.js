@@ -405,14 +405,16 @@ render();
    const flat=groups.flatMap(m=>m.lessons),ids=flat.map(l=>l.id);
    const progress=ids.length?await db.from('lesson_progress').select('lesson_id,completed,seconds_watched').eq('user_id',owner).in('lesson_id',ids):{data:[]};
    if(progress.error)throw progress.error;if(seq!==roomSeq||user?.id!==owner)return;
-   const completed=new Map((progress.data||[]).map(p=>[p.lesson_id,p]));room={id,owner,course:enrollment.data.courses,groups,flat,completed,selected:(flat.find(l=>!completed.get(l.id)?.completed)||flat[0])?.id};render();
+   const saved=await db.from('academy_bookmarks').select('lesson_id').eq('course_id',id).eq('user_id',owner).maybeSingle();
+   if(seq!==roomSeq||user?.id!==owner)return;
+   const completed=new Map((progress.data||[]).map(p=>[p.lesson_id,p]));room={id,owner,course:enrollment.data.courses,groups,flat,completed,selected:(flat.find(l=>l.id===saved.data?.lesson_id)||flat.find(l=>!completed.get(l.id)?.completed)||flat[0])?.id};render();
   }catch{if(seq===roomSeq&&user?.id===owner){room={id,owner,error:true};render()}}
  }
  function classroom(){
   if(room.loading)return empty('Cargando aula virtual…');
   if(room.error)return empty('No pudimos abrir el aula. Comprueba tu inscripción y vuelve a intentarlo.');
   const lesson=room.flat.find(x=>x.id===room.selected),done=room.flat.filter(x=>room.completed.get(x.id)?.completed).length,pct=room.flat.length?Math.round(done/room.flat.length*100):0;
-  return '<div class="academy-room-head"><div><div class="eyebrow">Aula virtual</div><h2>'+esc(room.course?.products?.name||'Mi curso')+'</h2></div><button class="btn secondary" data-academy-action="back">Volver a mis cursos</button></div><div class="academy-room"><aside class="academy-sidebar"><h3>Contenido del curso</h3><p>'+done+' de '+room.flat.length+' lecciones completadas</p><div class="academy-progress"><span style="width:'+pct+'%"></span></div><b>'+pct+'% completado</b>'+room.groups.map((m,i)=>'<div class="academy-module"><h4>Módulo '+(i+1)+' · '+esc(m.title)+'</h4>'+m.lessons.map(l=>'<button class="academy-lesson '+(l.id===room.selected?'selected':'')+'" data-academy-action="lesson" data-academy-id="'+esc(l.id)+'"><span>'+ (room.completed.get(l.id)?.completed?'✓':'▷')+'</span><span>'+esc(l.title)+'</span></button>').join('')+'</div>').join('')+'</aside><div class="academy-player"><div class="academy-video-placeholder">'+icon('academy')+'<strong>Reproductor privado</strong><p>Los videos estarán disponibles cuando se configure el servicio de reproducción segura.</p></div>'+(lesson?'<div class="academy-lesson-content"><div class="eyebrow">Lección</div><h2>'+esc(lesson.title)+'</h2><p>'+esc(lesson.description||'Contenido de la lección pendiente de publicación.')+'</p><p class="muted">El progreso de video se habilitará junto con el reproductor.</p><div class="row">'+(lesson.description?.trim()?'<button class="btn secondary" data-academy-action="complete" '+(room.completed.get(lesson.id)?.completed?'disabled':'')+'>'+ (room.completed.get(lesson.id)?.completed?'Completada':'Marcar como estudiada')+'</button>':'')+'<button class="btn" data-academy-action="next" '+(room.flat.indexOf(lesson)>=room.flat.length-1?'disabled':'')+'>Siguiente lección</button></div></div>':'<div class="academy-lesson-content"><h3>Todavía no hay lecciones publicadas.</h3></div>')+'</div></div>';
+  return '<div class="academy-room-head"><div><div class="eyebrow">Aula virtual</div><h2>'+esc(room.course?.products?.name||'Mi curso')+'</h2></div><button class="btn secondary" data-academy-action="back">Volver a mis cursos</button></div><div class="academy-room"><aside class="academy-sidebar"><h3>Contenido del curso</h3><p>'+done+' de '+room.flat.length+' lecciones completadas</p><div class="academy-progress"><span style="width:'+pct+'%"></span></div><b>'+pct+'% completado</b>'+room.groups.map((m,i)=>'<div class="academy-module"><h4>Módulo '+(i+1)+' · '+esc(m.title)+'</h4>'+m.lessons.map(l=>'<button class="academy-lesson '+(l.id===room.selected?'selected':'')+'" data-academy-action="lesson" data-academy-id="'+esc(l.id)+'"><span>'+ (room.completed.get(l.id)?.completed?'✓':'▷')+'</span><span>'+esc(l.title)+'</span></button>').join('')+'</div>').join('')+'</aside><div class="academy-player">'+(lesson?'<div class="academy-lesson-content"><div class="eyebrow">Lección</div><h2>'+esc(lesson.title)+'</h2><div data-lesson-media>Cargando recursos…</div><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(lesson.description||'')+'</p><div class="row">'+('<button class="btn secondary" data-academy-action="complete" '+(room.completed.get(lesson.id)?.completed?'disabled':'')+'>'+ (room.completed.get(lesson.id)?.completed?'Completada':'Marcar como estudiada')+'</button>')+'<button class="btn" data-academy-action="next" '+(room.flat.indexOf(lesson)>=room.flat.length-1?'disabled':'')+'>Siguiente lección</button></div></div>':'<div class="academy-lesson-content"><h3>Todavía no hay lecciones publicadas.</h3></div>')+'</div></div>';
  }
  account=function(){
   if(!user||authBusy||recovery||accountTab!=='cursos')return baseAccount();
@@ -420,7 +422,21 @@ render();
   const content=room?classroom():'<div class="academy-my-head"><div><h3>Mis cursos</h3><p class="muted">Consulta los cursos en los que estás inscrito.</p></div>'+btn('Explorar academia','#academia',true)+'</div>'+(state.enrollments.length?'<div class="academy-my-grid">'+state.enrollments.map(e=>'<article class="academy-my-card">'+icon('academy')+'<div><h3>'+esc(e.courses?.products?.name||'Curso inscrito')+'</h3><p>'+esc(e.status==='active'?'Inscripción activa':'Acceso no disponible')+'</p></div><button class="btn" data-academy-action="open" data-academy-id="'+esc(e.course_id)+'" '+(e.status!=='active'?'disabled':'')+'>Entrar al aula</button></article>').join('')+'</div>':empty('Todavía no tienes cursos inscritos.'));
   return heading('Área privada','Mi cuenta','Gestiona tus compras, formación y servicios técnicos.')+section('<div class="heading"><div><h2>Hola, '+esc(state.profile?.name||user.email)+'</h2><p class="muted">'+esc(user.email)+'</p></div><div class="row">'+(state.admin?btn('Administración','#admin'):'')+'<button class="tab" onclick="logout()">Cerrar sesión</button></div></div>'+tabs([['compras','Mis compras'],['descargas','Descargas'],['cursos','Mis cursos'],['solicitudes','Solicitudes']],accountTab,'setAccount')+content);
  };
- const prevRender=render;render=function(){if(!user&&room){room=null;roomSeq++}prevRender();refreshResults()};
+ const prevRender=render;render=function(){if(!user&&room){room=null;roomSeq++}prevRender();refreshResults();
+  const dest=app.querySelector('[data-lesson-media]');
+  if(dest&&room?.selected&&room.owner===user?.id){
+   lessonMedia(dest,room.selected);
+   if(room.lastSaved!==room.selected){
+    const current=room,lesson_id=room.selected;
+    current.lastSaved=lesson_id;
+    current.writing=(current.writing||Promise.resolve()).then(async()=>{
+     if(user?.id!==current.owner)return;
+     const {error}=await db.from('academy_bookmarks').upsert({user_id:current.owner,course_id:current.id,lesson_id},{onConflict:'user_id,course_id'});
+     if(error&&current===room){current.lastSaved=null;toast('No se pudo guardar la última lección.')}
+    });
+   }
+  }
+ };
  document.addEventListener('input',e=>{if(e.target.id==='academy-search'){search=e.target.value;refreshResults()}});
  document.addEventListener('change',e=>{if(e.target.id==='academy-cat'){cat=e.target.value;refreshResults()}});
  document.addEventListener('click',async e=>{const b=e.target.closest('[data-academy-action]');if(!b)return;const a=b.dataset.academyAction,id=b.dataset.academyId;
@@ -429,7 +445,7 @@ render();
   else if(room&&!room.loading&&!room.error&&room.owner===user?.id&&activeEnrollment(room.id)){
    if(a==='lesson'&&room.flat.some(l=>l.id===id)){room.selected=id;render()}
    else if(a==='next'){const n=room.flat.findIndex(l=>l.id===room.selected);if(n<room.flat.length-1){room.selected=room.flat[n+1].id;render()}}
-   else if(a==='complete'){const l=room.flat.find(x=>x.id===room.selected);if(!l?.description?.trim()||b.disabled)return;const current=room,owner=user.id;b.disabled=true;try{const {error}=await db.from('lesson_progress').upsert({user_id:owner,lesson_id:l.id,completed:true,updated_at:new Date().toISOString()},{onConflict:'user_id,lesson_id'});if(error)throw error;if(room===current&&user?.id===owner){room.completed.set(l.id,{completed:true});render();toast('Lección marcada como estudiada.')}}catch{b.disabled=false;toast('No pudimos guardar el progreso.')}}
+   else if(a==='complete'){const l=room.flat.find(x=>x.id===room.selected);if(!l||b.disabled)return;const current=room,owner=user.id;b.disabled=true;try{const {error}=await db.from('lesson_progress').upsert({user_id:owner,lesson_id:l.id,completed:true,updated_at:new Date().toISOString()},{onConflict:'user_id,lesson_id'});if(error)throw error;if(room===current&&user?.id===owner){room.completed.set(l.id,{completed:true});render();toast('Lección marcada como estudiada.')}}catch{b.disabled=false;toast('No pudimos guardar el progreso.')}}
   }
  });
  window.addEventListener('hashchange',()=>{if(location.hash==='#academia')loadMetadata();if(location.hash!=='#cuenta'&&room){room=null;roomSeq++}});

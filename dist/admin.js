@@ -92,7 +92,7 @@ function adminSection(){
 function profileName(id){return adminData.profiles.find(p=>p.id===id)?.full_name||id.slice(0,8)}
 function courseName(id){const c=adminData.courses.find(c=>c.id===id);return adminItems.find(p=>p.id===c?.product_id)?.name||'Curso'}
 function focusCourse(id){courseFocus=id;render()}
-function courseStructure(){const c=adminData.courses.find(x=>x.id===courseFocus);if(!c)return empty('Curso no disponible.');const modules=adminData.modules.filter(m=>m.course_id===c.id).sort((a,b)=>a.position-b.position);return '<div class="admin-course-head"><button class="tab" onclick="focusCourse(null)">Volver a cursos</button><h3>'+esc(courseName(c.id))+'</h3>'+adminNew('module','Nuevo módulo')+'</div>'+ (modules.length?modules.map(m=>'<article class="admin-module"><div class="admin-toolbar"><div><h3>'+esc(m.title)+'</h3><p class="muted">Orden '+m.position+'</p></div><div class="row">'+adminEdit('module',m.id)+'<button class="tab" onclick="openAdminEditor(\'lesson\',\'\',\''+m.id+'\')">Nueva lección</button></div></div>'+adminTable(['Lección','Duración','Estado','Acción'],adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>[esc(l.title),l.duration_seconds==null?'—':Math.floor(l.duration_seconds/60)+' min',adminStatus(l.published),adminEdit('lesson',l.id)]),'Todavía no hay lecciones.')+'</article>').join(''):empty('Todavía no hay módulos.'))}
+function courseStructure(){const c=adminData.courses.find(x=>x.id===courseFocus);if(!c)return empty('Curso no disponible.');const modules=adminData.modules.filter(m=>m.course_id===c.id).sort((a,b)=>a.position-b.position);return '<div class="admin-course-head"><button class="tab" onclick="focusCourse(null)">Volver a cursos</button><h3>'+esc(courseName(c.id))+'</h3>'+adminNew('module','Nuevo módulo')+'</div>'+ (modules.length?modules.map(m=>'<article class="admin-module"><div class="admin-toolbar"><div><h3>'+esc(m.title)+'</h3><p class="muted">Orden '+m.position+'</p></div><div class="row">'+adminEdit('module',m.id)+'<button class="tab" onclick="openAdminEditor(\'lesson\',\'\',\''+m.id+'\')">Nueva lección</button></div></div>'+adminTable(['Lección','Duración','Estado','Acción'],adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>[esc(l.title),l.duration_seconds==null?'—':Math.floor(l.duration_seconds/60)+' min',adminStatus(l.published),adminEdit('lesson',l.id)+' <button class="tab" onclick="editMedia(\''+l.id+'\')">Recursos</button>']),'Todavía no hay lecciones.')+'</article>').join(''):empty('Todavía no hay módulos.'))}
 function admin(){
  const h=heading('Administración','Panel administrativo','Administra el catálogo, la academia, los clientes y las operaciones.');
  if(authBusy)return h+section(empty('Verificando permisos…'));
@@ -326,3 +326,71 @@ app.addEventListener('click', async event => {
  setInterval(()=>{if(owner&&!document.hidden&&!panel.open)refresh()},60000);
  window.addEventListener('focus',()=>{sync();if(!panel.open)refresh()});
 })();
+
+async function academyFile(action,id,extra={}){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session)throw Error('Ingresa de nuevo a tu cuenta.');
+ const response=await fetch('/api/academy',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,id,...extra})});
+ if(!response.ok)throw Error(response.status===503?'La reproducción de video está pendiente de configuración.':'No pudimos procesar el recurso. Revisa tu acceso.');
+ return response;
+}
+async function lessonMedia(container,id,editing=false){
+ const {data,error}=await db.from('academy_resources').select('id,label,kind,size_bytes,video_id').eq('lesson_id',id).order('created_at');
+ if(!container.isConnected)return;
+ if(error){container.textContent='No se pudieron cargar los recursos.';return}
+ const video=data.find(r=>r.kind==='video'),files=data.filter(r=>r.kind==='material');
+ container.innerHTML='<div data-player></div>'+(files.length?'<h4>Material de apoyo</h4>':'');
+ for(const f of files){
+  const button=document.createElement('button');button.className='tab';button.type='button';
+  button.style.cssText='display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;margin-bottom:8px;text-align:left;min-height:44px';
+  button.textContent='Descargar · '+f.label+' ('+Math.ceil(f.size_bytes/1024)+' KB)';
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{
+    const res=await academyFile('download',f.id);
+    const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download=f.label;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   }catch(e){toast(e.message)}finally{button.disabled=false}
+  };
+  container.append(button);
+ }
+ if(editing){
+  const editor=document.createElement('div');
+  editor.innerHTML='<form><label class="field">ID del video en Bunny Stream<input required name="video" placeholder="Identificador del video" value="'+esc(video?.video_id||'')+'"></label><button class="btn">Guardar video</button></form><hr><form><label class="field">Material descargable · hasta 3 MB<input type="file" name="file" required></label><button class="btn">Subir material</button></form><p role="status"></p>';
+  container.append(editor);
+  const [v,f]=editor.querySelectorAll('form'),msg=editor.querySelector('p');
+  editor.onsubmit=async e=>{
+   e.preventDefault();const form=e.target,b=form.querySelector('button');if(b.disabled)return;
+   b.disabled=true;msg.textContent='Guardando…';
+   try{
+    if(form===v){
+     const video_id=v.elements.video.value.trim();
+     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(video_id))throw Error('Revisa el identificador del video.');
+     const table=db.from('academy_resources');
+     const result=await (video?table.update({video_id}).eq('id',video.id):table.insert({lesson_id:id,kind:'video',label:'Video de la lección',video_id})).select('id').single();
+     if(result.error)throw Error('No se pudo vincular el video.');
+    }else{
+     const file=f.elements.file.files[0];
+     if(!file?.size||file.size>3145728||file.name.length>160)throw Error('Elige un archivo de hasta 3 MB con un nombre de hasta 160 caracteres.');
+     const data=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=()=>fail(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file)});
+     await academyFile('upload',id,{name:file.name,data});
+    }
+    toast('Recurso guardado.');lessonMedia(container,id,true);
+   }catch(err){msg.textContent=err.message;b.disabled=false}
+  };
+ }
+ if(!video)return;
+ const slot=container.querySelector('[data-player]');
+ slot.textContent='Cargando video…';
+ try{
+  const {url}=await (await academyFile('player',video.id)).json();
+  const frame=document.createElement('iframe');frame.title='Video de la lección';frame.src=url;frame.allowFullscreen=true;
+  frame.style.cssText='width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#101c2a';
+  slot.replaceChildren(frame);
+ }catch(err){slot.textContent=err.message}
+}
+function editMedia(id){
+ if(!state.admin)return;
+ const m=document.querySelector('#modal');
+ m.innerHTML='<button class="tab" style="float:right" onclick="this.closest(\'dialog\').close()">Cerrar</button><h3>Recursos de la lección</h3><div data-media-editor>Cargando…</div>';
+ m.showModal();lessonMedia(m.querySelector('[data-media-editor]'),id,true);
+}
