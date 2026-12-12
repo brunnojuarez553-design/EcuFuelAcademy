@@ -68,6 +68,7 @@ async function loadRequestHistory(id,container){
 }
 function setupRequestFiles(dialog,id,admin){
  const request=(admin?adminRequests:state.requests).find(row=>row.id===id);
+ mountTicketChat(dialog,request,admin);
  const canUpload=admin?!['cancelled','delivered'].includes(request.status):['received','reviewing','quoted'].includes(request.status);
  const area=document.createElement('section');
  area.innerHTML='<h4>Archivos de la solicitud</h4><div data-request-files aria-live="polite"></div>';
@@ -77,6 +78,7 @@ function setupRequestFiles(dialog,id,admin){
   list.textContent='Cargando archivos…';
   const {data,error}=await db.rpc('list_request_files',{p_request:id});
   if(error){list.textContent='No pudimos consultar los archivos.';return}
+  for(let i=data.length-1;i>=0;i--)if(data[i].purpose==='chat')data.splice(i,1);
   list.innerHTML=data.length?'<ul>'+data.map(file=>'<li><button type="button" class="tab" data-request-download="'+esc(file.id)+'">'+esc(file.label)+'</button> · '+(file.purpose==='input'?'Original':'Entrega')+'</li>').join('')+'</ul>':'<p class="muted">Todavía no hay archivos adjuntos.</p>';
  };
  list.addEventListener('click',async event=>{
@@ -154,3 +156,98 @@ db.auth.onAuthStateChange((event,session)=>{
  setTimeout(()=>syncUser(session),0);
 });
 // Initial rendering is performed by design.js after the final home template is defined.
+
+function mountTicketChat(dialog,request,admin){
+ const id=request.id,uid=user.id,ref=id.slice(0,8).toUpperCase();
+ const box=document.createElement('section');
+ box.className='ticket-chat';
+ box.innerHTML=`<style>
+ .ticket-chat{margin:18px 0;padding:14px;background:#0c1724;border:1px solid #314459;border-radius:14px;color:#f6f9ff;overflow-wrap:anywhere}
+ .ticket-chat .chat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .ticket-chat .chat-wa{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:#14734c;color:white;font-weight:700;padding:10px 13px;border-radius:10px;min-height:44px;font-size:14px}
+ .ticket-chat .chat-log{max-height:min(38dvh,320px);overflow:auto;overscroll-behavior:contain;margin:14px 0;display:block}
+ .ticket-chat article{background:#22364a;border-radius:12px 12px 12px 2px;padding:10px 13px;max-width:90%;width:fit-content;margin:8px 0;font-size:15px;white-space:pre-wrap}
+ .ticket-chat article.mine{background:#264967;margin-left:auto;border-radius:12px 12px 2px 12px}
+ .ticket-chat small{display:block;color:#c1d1e1;font-size:12px}
+ .ticket-chat article small{color:#ffb782;margin-bottom:4px}
+ .ticket-chat textarea{width:100%;display:block;box-sizing:border-box;padding:12px;border-radius:9px;font:inherit;font-size:16px;background:white;color:#132536;resize:vertical}
+ .ticket-chat .chat-controls{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:10px 0;flex-wrap:wrap}
+ .ticket-chat button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .ticket-chat .chat-link{background:transparent;color:white;text-decoration:underline;border:0;text-align:left;cursor:pointer;max-width:100%}
+ .ticket-chat output{display:block;font-size:14px;color:#ffc99d}
+ @media(max-width:480px){dialog#modal:has(.ticket-chat){padding:16px;overflow-wrap:anywhere} .ticket-chat .chat-wa{width:100%}.ticket-chat .chat-controls button{flex:1;padding:9px;font-size:14px}}
+ </style><div class="chat-head"><b>Chat privado</b></div>
+ <div class="chat-log" role="log" aria-label="Conversación de la solicitud">Cargando mensajes…</div>
+ <form><textarea rows="2" aria-label="Mensaje" placeholder="Escribe un mensaje…" maxlength="2000"></textarea>
+ <div class="chat-controls"><input type="file" hidden><button type="button" class="tab">Adjuntar</button><button class="btn" type="submit">Enviar</button></div>
+ <small>Hasta 3 MB por archivo · 10 adjuntos por conversación</small></form><output role="status"></output>`;
+ const history=dialog.querySelector('[data-request-history]');
+ history.before(box);
+ const log=box.querySelector('.chat-log'),form=box.querySelector('form'),field=form.querySelector('textarea'),file=form.querySelector('input'),attach=form.querySelector('.tab'),out=box.querySelector('output');
+ const active=()=>user?.id===uid&&dialog.open&&box.isConnected;
+ const wa=dialog.querySelector('a[href*="wa.me"]')||document.createElement('a');
+ function contact(base){
+  wa.href=base+'?text='+encodeURIComponent('Hola, '+(admin?'te escribimos de ECU Fuel Academy por':'quisiera consultar sobre')+' la solicitud #'+ref+'.');
+  wa.target='_blank';wa.rel='noopener noreferrer';wa.className='chat-wa';
+  wa.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 21l1.4-5A9.4 9.4 0 1 1 8 19.6Z"/><path fill="currentColor" stroke="none" d="M8 6.8c.7-.4 1.4-.3 1.7.4l1 2.2c.2.5-.5 1.2-1 1.7.8 1.6 1.9 2.6 3.6 3.2l1.1-1.3c.3-.3.6-.3 1-.1l2.1 1c.8.4.1 2.2-.8 2.7-3.5 2-11.9-5.7-8.7-9.8Z"/></svg>WhatsApp';
+  box.querySelector('.chat-head').append(wa);
+ }
+ if(!admin)contact(whats);
+ else {
+  contact('https://wa.me/');
+  db.from('profiles').select('phone').eq('id',request.user_id).maybeSingle().then(({data})=>{
+   const phone=String(data?.phone||'').replace(/[ ()-]/g,'');
+   if(active()&&/^\+[1-9]\d{7,14}$/.test(phone))contact('https://wa.me/'+phone.slice(1));
+  });
+ }
+ let limit=40,seq=0,last='',timer;
+ async function load(){
+  const run=++seq,started=new Date().toISOString();
+  const {data,error}=await db.from('request_messages').select('id,sender,staff,body,asset,created_at').eq('ticket',id).order('created_at',{ascending:false}).order('id').limit(limit+1);
+  if(!active()||run!==seq)return;
+  if(error){if(!last)log.textContent='No pudimos cargar los mensajes. Reintentando…';return}
+  const key=limit+':'+data.map(x=>x.id).join(',');
+  if(key===last)return;
+  const bottom=!last||log.scrollHeight-log.scrollTop-log.clientHeight<45,old=log.scrollHeight-log.scrollTop;
+  last=key;
+  log.innerHTML=(data.length>limit?'<button class="chat-link" data-older>Ver anteriores</button>':'')+(data.length?data.slice(0,limit).reverse().map(m=>`<article class="${m.sender===uid?'mine':''}"><small>${m.sender===uid?'Tú':m.staff?'ECU Fuel Academy':'Cliente'} · ${new Date(m.created_at).toLocaleString('es-VE',{dateStyle:'short',timeStyle:'short'})}</small>${m.asset?'<button class="chat-link" data-asset="'+m.asset+'">'+esc(m.body)+'</button>':esc(m.body)}</article>`).join(''):'<small>Aquí puedes conversar sobre esta solicitud.</small>');
+  log.scrollTop=bottom&&limit===40?log.scrollHeight:log.scrollHeight-old;
+  if(data.length&&!document.hidden)await db.from('ecu_notifications').update({is_read:true}).eq('recipient',uid).eq('ticket',id).eq('kind',admin?'chat_admin':'chat_client').eq('is_read',false).lte('created_at',started);
+ }
+ log.onclick=async e=>{
+  if(e.target.hasAttribute('data-older')){limit+=40;return load()}
+  const assetId=e.target.dataset.asset;if(!assetId)return;
+  try{
+   const res=await requestFileAction({action:'download',requestId:id,assetId});
+   const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download=e.target.textContent;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }catch{out.textContent='No pudimos descargar el archivo.'}
+ };
+ form.hidden=request.status==='cancelled';
+ attach.onclick=()=>{if(file.files.length){file.value='';attach.textContent='Adjuntar';out.textContent=''}else file.click()};
+ file.onchange=()=>{out.textContent=file.files[0]?.name||'';attach.textContent=file.files.length?'Quitar':'Adjuntar'};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(field.disabled||!active())return;
+  const body=field.value.trim(),f=file.files[0];
+  if(!body&&!f){field.focus();return}
+  if(f&&(!f.size||f.size>3145728||f.name.length>180)){out.textContent='Elige un archivo de hasta 3 MB y un nombre de hasta 180 caracteres.';return}
+  for(const c of form.elements)c.disabled=true;
+  out.textContent='Enviando…';
+  try{
+   if(f){
+    const data=await new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=fail;r.readAsDataURL(f)});
+    await requestFileAction({action:'upload',requestId:id,purpose:'chat',name:f.name,data});
+    file.value='';attach.textContent='Adjuntar';
+   }
+   if(body&&user?.id===uid){
+    const {error}=await db.from('request_messages').insert({ticket:id,body});
+    if(error)throw error;
+    field.value='';
+   }
+   out.textContent='';log.scrollTop=log.scrollHeight;
+  }catch{out.textContent=f&&!file.files.length?'Archivo enviado. Reintenta el mensaje.':'No se pudo enviar. Revisa la conexión o el límite de archivos.'}
+  finally{for(const c of form.elements)c.disabled=false;load()}
+ };
+ load();
+ timer=setInterval(()=>{if(!active()){clearInterval(timer);box.remove();return}if(!document.hidden)load()},6000);
+ dialog.addEventListener('close',()=>clearInterval(timer),{once:true});
+}

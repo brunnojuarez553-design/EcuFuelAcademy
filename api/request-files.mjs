@@ -61,7 +61,7 @@ export default async function handler(req, res) {
    return res.status(200).send(Buffer.from(await upstream.arrayBuffer()));
   }
 
-  if (action !== 'upload' || !['input', 'delivery'].includes(purpose) ||
+  if (action !== 'upload' || !['input', 'delivery', 'chat'].includes(purpose) ||
       typeof name !== 'string' || !name.trim() || name.length > 180 ||
       typeof data !== 'string' || data.length > maxBytes * 4 / 3 + 4 ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return res.status(400).end();

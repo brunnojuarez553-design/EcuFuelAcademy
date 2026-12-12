@@ -266,7 +266,7 @@ app.addEventListener('click', async event => {
  </style><div class="nt-top"><h2 id="notice-heading">Notificaciones</h2><button class="iconbtn" aria-label="Cerrar" type="button">×</button></div><button class="nt-action" hidden>Marcar todas como leídas</button><div class="nt-items"></div><p role="status"></p><button class="nt-action" hidden>Ver más</button>`;
  document.body.append(panel);
  const [close,all,more]=panel.querySelectorAll('button'),items=panel.querySelector('.nt-items'),info=panel.querySelector('p');
- const labels={received:'Nueva solicitud técnica',quoted:'Cotización disponible',delivered:'Archivo listo para descargar'};
+ const labels={chat_admin:'Nuevo mensaje del cliente',chat_client:'Mensaje de ECU Fuel Academy',received:'Nueva solicitud técnica',quoted:'Cotización disponible',delivered:'Archivo listo para descargar'};
  let owner=null,version=0,limit=12;
  function badge(n){bell.lastChild.textContent=n>99?'99+':n||'';bell.setAttribute('aria-label','Notificaciones, '+n+' sin leer');all.hidden=!n}
  async function refresh(){
@@ -288,7 +288,7 @@ app.addEventListener('click', async event => {
  function sync(){
   const id=user?.id||null;
   if(owner===id)return;
-  owner=id;version++;panel.close();items.replaceChildren();badge(0);bell.hidden=!id;
+  if(document.querySelector("#modal[open] .ticket-chat"))document.querySelector("#modal").close();owner=id;version++;panel.close();items.replaceChildren();badge(0);bell.hidden=!id;
   if(id)refresh();
  }
  const previous=render;
@@ -310,7 +310,7 @@ app.addEventListener('click', async event => {
  all.onclick=async()=>{if(await mark())refresh()};
  items.onclick=async e=>{
   const row=e.target.closest('[data-ticket]');if(!row||row.dataset.techAction)return;
-  const {ticket,id,kind}=row.dataset,uid=owner,manage=kind==='received';
+  const {ticket,id,kind}=row.dataset,uid=owner,manage=kind==='received'||kind==='chat_admin';
   const {data,error}=await db.from('technical_requests').select('*').eq('id',ticket).single();
   if(!panel.open||uid!==owner||uid!==user?.id)return;
   if(error||!data||(manage&&!state.admin)){info.textContent='Esta solicitud ya no está disponible.';return}
