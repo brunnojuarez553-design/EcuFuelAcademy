@@ -2,7 +2,8 @@ const adminData={categories:[],courses:[],modules:[],lessons:[],profiles:[],enro
 let adminLoadedFor=null, adminLoading=false, adminLoadError='', courseFocus=null, adminSearch='';
 const kinds={physical:'Equipo o herramienta',software:'Software',calibration:'Archivo de calibración',course:'Curso'};
 const categoryKinds={equipment:'Equipos',tool:'Herramientas',software:'Software',calibration:'Calibraciones',course:'Cursos'};
-const adminTabs=[['catalogo','Productos'],['categorias','Categorías'],['cursos','Academia'],['clientes','Clientes'],['inscripciones','Inscripciones'],['pedidos','Pedidos'],['solicitudes','Solicitudes técnicas'],['stock','Archivos Stock']];
+adminTab='resumen';
+const adminTabs=[['resumen','Resumen'],['catalogo','Productos'],['categorias','Categorías'],['cursos','Academia'],['clientes','Clientes'],['inscripciones','Inscripciones'],['pedidos','Pedidos'],['solicitudes','Solicitudes técnicas'],['stock','Archivos Stock']];
 function selectAdmin(name,label,options,value='',placeholder='Seleccionar'){
  return '<label class="field">'+esc(label)+'<select name="'+name+'" required><option value="">'+esc(placeholder)+'</option>'+options.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
 }
@@ -30,7 +31,55 @@ function setAdminSearch(value){adminSearch=value.toLowerCase();const table=docum
 function adminToolbar(title,subtitle,action=''){return '<div class="admin-toolbar"><div><h3>'+esc(title)+'</h3><p class="muted">'+esc(subtitle)+'</p></div>'+action+'</div>'}
 const adminNew=(kind,label)=>'<button class="btn" onclick="openAdminEditor(\''+kind+'\',\'\')">'+label+'</button>';
 function matchesAdmin(items,fields){return items.filter(x=>fields.some(f=>String(x[f]??'').toLowerCase().includes(adminSearch)))}
+function adminOverview(){
+ const open=adminRequests.filter(r=>!['delivered','cancelled'].includes(r.status))
+   .sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
+ const count=status=>adminRequests.filter(r=>r.status===status).length;
+ const income=new Map();
+ for(const o of adminData.orders){
+   if(o.status!=='paid'||!o.currency||o.total==null||!Number.isFinite(Number(o.total)))continue;
+   income.set(o.currency,(income.get(o.currency)||0)+Math.round(Number(o.total)*100));
+ }
+ const cards=[
+  ['Solicitudes abiertas',open.length,'solicitudes',count('received')+' recibidas sin revisar'],
+  ['Entregadas',count('delivered'),'solicitudes','Trabajos finalizados'],
+  ['Clientes',adminData.profiles.length,'clientes','Perfiles registrados'],
+  ['Productos activos',adminItems.filter(p=>p.active&&p.kind!=='course').length,'catalogo','Sin contar cursos'],
+  ['Cursos',adminData.courses.length,'cursos','Academia'],
+  ['Inscripciones',adminData.enrollments.filter(e=>e.status==='active').length,'inscripciones','Accesos activos']
+ ];
+ return `<style>
+ .ecu-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+ .ecu-summary button,.ecu-income,.ecu-work{border-radius:14px;padding:20px;border:1px solid #d5dfe7;background:white;color:#142536;text-align:left;overflow-wrap:anywhere;min-width:0}
+ .ecu-summary button{cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:7px}
+ .ecu-summary button:is(:hover,:focus-visible),.ecu-work button:hover{border-color:#ff7425}
+ .ecu-summary strong,.ecu-income strong{font-size:30px;line-height:1.2;font-weight:800;display:block}
+ .ecu-summary small,.ecu-work small{color:#52677b;font-size:13px}
+ .ecu-summary button:first-child,.ecu-income{background:#122438;color:white}
+ .ecu-summary button:first-child strong,.ecu-income strong{color:#ff934f}
+ .ecu-summary button:first-child small,.ecu-income small{color:#cbd7e5}
+ .ecu-work{grid-column:span 2}
+ .ecu-work button{background:white;border:0;border-bottom:1px solid #dee5ec;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:12px 0;width:100%;flex-wrap:wrap}
+ .ecu-work button small{display:block}
+ .ecu-income strong{margin:12px 0}
+ .ecu-income .btn{display:block;margin-top:18px}
+ @media(max-width:760px){
+ .ecu-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .ecu-summary button,.ecu-income,.ecu-work{padding:13px;font-size:14px}
+ .ecu-income{grid-column:1/-1}
+ body[data-page=admin] .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+ body[data-page=admin] .tabs .tab{white-space:normal;min-height:44px;padding:7px}
+ body[data-page=admin] .tabs .tab:first-child{grid-column:1/-1}
+ }
+ </style><div class="ecu-summary">${cards.map(([title,total,tab,hint],i)=>`<button onclick="setAdmin('${tab}','${i===0?'open':i===1?'delivered':''}')"><b>${title}</b><strong>${total}</strong><small>${hint}</small></button>`).join('')}
+ <div class="ecu-work"><h3>Trabajos abiertos</h3><small>${open.length?'Los cinco más antiguos primero':'No hay trabajos pendientes.'}</small>
+ ${open.slice(0,5).map(r=>`<button data-tech-action="manage" data-tech-id="${esc(r.id)}"><span><b>${esc([r.vehicle_make,r.vehicle_model].join(' '))}</b><small>${esc(profileName(r.user_id||''))} · ${new Date(r.created_at).toLocaleDateString('es-VE')}</small></span><span class="tech-badge">${esc(statuses[r.status]||'Pendiente')}</span></button>`).join('')}</div>
+ <div class="ecu-income"><b>Ingresos registrados</b>${income.size?[...income].map(([currency,cents])=>'<strong>'+esc(currency)+' '+numberVe(cents/100)+'</strong>').join(''):'<p>Sin pagos registrados</p>'}
+ <small>Solo pedidos con estado «Pagado». Las cotizaciones no se incluyen.</small>
+ <button class="btn" onclick="setAdmin('pedidos')">Ver pedidos</button></div></div>`;
+}
 function adminSection(){
+ if(adminTab==='resumen')return adminOverview();
  if(adminTab==='stock')return stockLookupForm();
  if(adminTab==='categorias')return adminTable(['Nombre','Tipo','Estado','Acción'],matchesAdmin(adminData.categories,['name','slug','kind']).map(c=>[esc(c.name),esc(categoryKinds[c.kind]),adminStatus(c.active),adminEdit('category',c.id)]),'Todavía no hay categorías.');
  if(adminTab==='clientes')return adminTable(['Nombre','Teléfono','Fecha de registro'],matchesAdmin(adminData.profiles,['full_name','phone','id']).map(p=>[esc(p.full_name||'Sin nombre'),esc(p.phone||'—'),esc(new Date(p.created_at).toLocaleDateString('es-VE'))]),'Todavía no hay clientes registrados.');
@@ -48,7 +97,7 @@ function admin(){
  const h=heading('Administración','Panel administrativo','Administra el catálogo, la academia, los clientes y las operaciones.');
  if(authBusy)return h+section(empty('Verificando permisos…'));
  if(!state.admin)return h+section(empty('Esta área requiere permisos administrativos.')+btn('Mi cuenta','#cuenta'));
- const titles={stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.',adminNew('course','Nuevo curso')],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
+ const titles={resumen:['Resumen general','Datos acumulados de los registros cargados.','<button class="btn" onclick="loadAdmin(true)">Actualizar</button>'],stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.',adminNew('course','Nuevo curso')],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
  const meta=titles[adminTab]||titles.catalogo;
  return h+section(tabs(adminTabs,adminTab,'setAdmin')+(adminLoading?empty('Cargando información…'):adminLoadError?notice(esc(adminLoadError))+'<button class="btn" onclick="loadAdmin(true)">Intentar de nuevo</button>':adminToolbar(...meta)+( ['catalogo','categorias','clientes','inscripciones'].includes(adminTab)?'<div class="filters"><input class="search" aria-label="Buscar registros" placeholder="Buscar registros…" value="'+esc(adminSearch)+'" oninput="setAdminSearch(this.value)"></div>':'')+'<div id="admin-results">'+adminSection()+'</div>'));
 }
@@ -85,7 +134,7 @@ function inbox(){
  }
  </style><div class="inbox-tools">
  <label class="field">Buscar solicitud<input type="search" placeholder="Cliente, vehículo, ECU o referencia" value="${esc(adminSearch)}" oninput="adminSearch=this.value;updateInbox(0)"></label>
- <label class="field">Estado<select onchange="inboxState=this.value;updateInbox(0)"><option value="">Todos</option>${['received','reviewing','quoted','accepted','processing','delivered','cancelled'].map(k=>'<option value="'+k+'" '+(inboxState===k?'selected':'')+'>'+statuses[k]+' ('+adminRequests.filter(r=>r.status===k).length+')</option>').join('')}</select></label>
+ <label class="field">Estado<select onchange="inboxState=this.value;updateInbox(0)"><option value="">Todos</option><option value="open" ${inboxState==='open'?'selected':''}>Abiertas</option>${['received','reviewing','quoted','accepted','processing','delivered','cancelled'].map(k=>'<option value="'+k+'" '+(inboxState===k?'selected':'')+'>'+statuses[k]+' ('+adminRequests.filter(r=>r.status===k).length+')</option>').join('')}</select></label>
  <button class="btn secondary" onclick="loadAdmin(true)">Actualizar</button></div><div id="job-list">${jobList()}</div>`;
 }
 function updateInbox(page,scroll=false){
@@ -102,7 +151,7 @@ function jobList(){
  const client=r=>names.get(r.user_id)||'Cliente '+String(r.user_id||'').slice(0,8);
  const vehicle=r=>[r.vehicle_make,r.vehicle_model,r.vehicle_year].filter(Boolean).join(' ');
  const rows=adminRequests.filter(r=>{
-  if(inboxState&&r.status!==inboxState)return false;
+  if(inboxState==='open'?['delivered','cancelled'].includes(r.status):inboxState&&r.status!==inboxState)return false;
   const index=clean(['#'+r.id,client(r),vehicle(r),r.engine,r.ecu,r.description,statuses[r.status]].join(' '));
   return words.every(w=>index.includes(w));
  }).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
@@ -122,7 +171,7 @@ function jobList(){
 }
 
 const adminBaseRender=render;
-render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminSearch="";inboxState="";inboxPage=0;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(location.hash==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
+render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminTab='resumen';adminSearch="";inboxState="";inboxPage=0;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(location.hash==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
 render();
 
 function stockLookupForm() {
