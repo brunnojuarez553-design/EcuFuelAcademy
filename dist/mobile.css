@@ -298,3 +298,19 @@ body[data-page=cuenta] .client-hub .my-focus .eyebrow{color:#ff944e}
  .client-hub .academy-room{grid-template-columns:minmax(0,1fr)}
 }
 .client-hub :is(.my-nav,.academy-room-head){scroll-margin-top:100px}
+.client-hub .my-nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+.garage-head,.garage-job{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.garage-head h2{margin-bottom:5px}
+[data-garage] summary{cursor:pointer;border-block:1px solid #d9e3eb;padding:14px 0;font-weight:700}
+.garage-job,.garage-link{margin:12px 0}
+.garage-link .field{margin-bottom:8px}
+.garage-link select,.garage-editor :is(input,textarea){width:100%;min-width:0;max-width:100%}
+.garage-editor [role=alert]{color:#ffc491}
+@media(max-width:850px){
+ .client-hub .my-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .client-hub .my-nav button:first-child{grid-column:auto}
+ .client-hub .my-nav button{font-size:13px;padding-inline:2px}
+ [data-garage] .row .btn{flex-basis:100%}
+ .garage-editor .row>*{flex:1 1 auto}
+}
+@media(max-width:360px){.client-hub .my-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}

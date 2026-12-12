@@ -317,7 +317,7 @@ render();
   if(file?.name&&(!file.size||file.size>3*1024*1024||file.name.length>180)){fail('Elige un archivo de hasta 3 MB y un nombre de hasta 180 caracteres.');return}
   form.dataset.sending='true';b.disabled=true;b.textContent='Enviando…';errorText.hidden=true;
   try{
-   const {data,error}=await db.from('technical_requests').insert({user_id:user.id,vehicle_make:val('marca'),vehicle_model:val('modelo'),vehicle_year:year,engine:val('motor')||null,ecu:val('ecu')||null,description:[val('calibrationService')&&'Servicio solicitado: '+val('calibrationService'),val('detalle')].filter(Boolean).join('\n\n')}).select('*').single();
+   const {data,error}=await db.from('technical_requests').insert({user_id:user.id,garage_id:val('garage_id')||null,vehicle_make:val('marca'),vehicle_model:val('modelo'),vehicle_year:year,engine:val('motor')||null,ecu:val('ecu')||null,description:[val('calibrationService')&&'Servicio solicitado: '+val('calibrationService'),val('detalle')].filter(Boolean).join('\n\n')}).select('*').single();
    if(error)throw error;
    state.requests=[data,...state.requests.filter(r=>r.id!==data.id)];
    let attachError=false;
@@ -484,8 +484,8 @@ render();
  account=function(){
   if(!user||authBusy||recovery){if(!user)accountTab='resumen';return baseAccount()}
   if(room&&(accountTab!=='cursos'||room.owner!==user.id||!activeEnrollment(room.id))){room=null;roomSeq++}
-  const content=accountTab==='resumen'?clientHome():accountTab==='compras'?purchases():accountTab==='descargas'?downloads():accountTab==='solicitudes'?requestsTable():room?classroom():'<div class="academy-my-head"><div><h3>Mis cursos</h3><p class="muted">Consulta los cursos en los que estás inscrito.</p></div>'+btn('Explorar academia','#academia',true)+'</div>'+(state.enrollments.length?'<div class="academy-my-grid">'+state.enrollments.map(e=>'<article class="academy-my-card">'+icon('academy')+'<div><h3>'+esc(e.courses?.products?.name||'Curso inscrito')+'</h3><p>'+esc(e.status==='active'?'Inscripción activa':'Acceso no disponible')+'</p></div><button class="btn" data-academy-action="open" data-academy-id="'+esc(e.course_id)+'" '+(e.status!=='active'?'disabled':'')+'>Entrar al aula</button></article>').join('')+'</div>':empty('Todavía no tienes cursos inscritos.'));
-  const nav=[['resumen','Resumen'],['solicitudes','Solicitudes'],['descargas','Descargas'],['cursos','Mis cursos'],['compras','Mis compras']];
+  const content=accountTab==='garaje'?'<div data-garage aria-live="polite">Cargando vehículos…</div>':accountTab==='resumen'?clientHome():accountTab==='compras'?purchases():accountTab==='descargas'?downloads():accountTab==='solicitudes'?requestsTable():room?classroom():'<div class="academy-my-head"><div><h3>Mis cursos</h3><p class="muted">Consulta los cursos en los que estás inscrito.</p></div>'+btn('Explorar academia','#academia',true)+'</div>'+(state.enrollments.length?'<div class="academy-my-grid">'+state.enrollments.map(e=>'<article class="academy-my-card">'+icon('academy')+'<div><h3>'+esc(e.courses?.products?.name||'Curso inscrito')+'</h3><p>'+esc(e.status==='active'?'Inscripción activa':'Acceso no disponible')+'</p></div><button class="btn" data-academy-action="open" data-academy-id="'+esc(e.course_id)+'" '+(e.status!=='active'?'disabled':'')+'>Entrar al aula</button></article>').join('')+'</div>':empty('Todavía no tienes cursos inscritos.'));
+  const nav=[['resumen','Resumen'],['garaje','Mi garaje'],['solicitudes','Solicitudes'],['descargas','Descargas'],['cursos','Mis cursos'],['compras','Mis compras']];
   return section(`<div class="client-hub">
    <div class="my-head"><div><div class="eyebrow">Mi cuenta</div><h1>Hola, ${esc((state.profile?.name!==user.email&&state.profile?.name)||user.email?.split('@')[0])}</h1><small>${esc(user.email)}</small></div>
    <div class="row">${state.admin?btn('Administración','#admin'):''}<button class="tab" data-refresh-client>Actualizar</button><button class="tab" onclick="logout()">Cerrar sesión</button></div></div>
@@ -833,6 +833,9 @@ render();
   };
 
   app.addEventListener('click',event=>{
+    if(event.target.closest('[data-car="request"]')){
+      draft=null;try{sessionStorage.removeItem(draftKey)}catch{}
+    }
     const requestButton=event.target.closest('[data-vehicle-request]');
     if(!requestButton)return;
     draft=JSON.parse(requestButton.dataset.vehicleRequest);
@@ -987,4 +990,94 @@ render();
   });
   const panel = app.querySelector('#stock-catalog');
   if (panel) renderStock(panel);
+})();
+
+/* Mi garaje */
+(()=>{
+ let pending=null;
+ const name=v=>[v.nickname,[v.vehicle_make,v.vehicle_model,v.vehicle_year].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+ const api=()=>db.from('customer_vehicles');
+ function fill(form,v){
+  for(const [field,key] of Object.entries({marca:'vehicle_make',modelo:'vehicle_model',anio:'vehicle_year',motor:'engine',ecu:'ecu'}))form.elements[field].value=v?.[key]??'';
+ }
+ async function load(root,form){
+  const owner=user.id,target=root||form;
+  const {data:cars,error}=await api().select('*').eq('owner_id',owner).order('created_at',{ascending:false});
+  if(user?.id!==owner||!target.isConnected)return;
+  if(error){if(root)root.innerHTML='<p>No pudimos cargar tu garaje. Presiona Actualizar para intentar de nuevo.</p>';return}
+  if(form){
+   if(!cars.length)return;
+   const label=document.createElement('label');label.className='field';label.textContent='Mi garaje';
+   const select=document.createElement('select');select.name='garage_id';select.add(new Option('Ingresar datos manualmente',''));
+   cars.forEach(v=>select.add(new Option(name(v),v.id)));
+   label.append(select);form.querySelector('.formgrid').before(label);
+   const original=Object.fromEntries(['marca','modelo','anio','motor','ecu'].map(k=>[k,form.elements[k].value]));
+   select.onchange=()=>{
+    const car=cars.find(v=>v.id===select.value);
+    if(car)fill(form,car);else for(const [k,value] of Object.entries(original))form.elements[k].value=value;
+   };
+   if(pending?.owner===owner&&cars.some(v=>v.id===pending.id)){
+    select.value=pending.id;pending=null;select.onchange();
+   }
+   return;
+  }
+  const requests=state.requests;
+  const work=r=>`<div class="garage-job"><button class="tab" data-tech-action="view" data-tech-id="${r.id}">#${esc(r.id.slice(0,8))} · ${esc(statuses[r.status]||r.status)} · ${new Date(r.created_at).toLocaleDateString('es-VE')}</button><button class="tab" data-unlink="${r.id}">Desvincular</button></div>`;
+  root.innerHTML=`<div class="garage-head"><div><h2>Mi garaje</h2><p>Guarda los datos de tus vehículos para usarlos en tus solicitudes.</p></div><button class="btn" data-car="new">Agregar vehículo</button></div>
+   <div class="my-grid">${cars.map(v=>{
+    const jobs=requests.filter(r=>r.garage_id===v.id);
+    return `<article class="my-card" data-car-id="${v.id}"><div class="eyebrow">${icon('chip')} ${esc(v.nickname||'Vehículo')}</div>
+    <h3>${esc([v.vehicle_make,v.vehicle_model,v.vehicle_year].filter(Boolean).join(' '))}</h3>
+    <div>Motor · ${esc(v.engine||'Sin indicar')}<br>ECU · ${esc(v.ecu||'Sin indicar')}</div>
+    <details><summary>Historial de trabajos (${jobs.length})</summary>
+    ${jobs.map(work).join('')||'<p>Aún no hay trabajos vinculados.</p>'}
+    ${requests.some(r=>!r.garage_id)?`<form class="garage-link"><label class="field">Vincular una solicitud anterior<select name="ticket" required><option value="">Selecciona la solicitud</option>${requests.filter(r=>!r.garage_id).map(r=>`<option value="${r.id}">#${esc(r.id.slice(0,8))} · ${esc(name(r))}</option>`).join('')}</select></label><button class="tab">Vincular</button></form>`:''}</details>
+    <div class="row"><button class="btn" data-car="request">Nueva solicitud</button><button class="tab" data-car="edit">Editar</button><button class="tab" data-car="remove">Eliminar</button></div></article>`
+   }).join('')}</div>${!cars.length?empty('Todavía no tienes vehículos guardados.'):''}`;
+  async function assign(ticket,vehicle,button){
+   button.disabled=true;
+   const result=await db.rpc('assign_own_vehicle',{ticket,vehicle});
+   if(owner!==user?.id)return;
+   if(result.error){button.disabled=false;return toast('No se pudo actualizar el historial.')}
+   const r=state.requests.find(r=>r.id===ticket);if(r)r.garage_id=vehicle;
+   if(root.isConnected){render();toast(vehicle?'Solicitud vinculada.':'Solicitud desvinculada.')}
+  }
+  root.onsubmit=e=>{e.preventDefault();assign(e.target.elements.ticket.value,e.target.closest('[data-car-id]').dataset.carId,e.target.querySelector('button'))};
+  root.onclick=e=>{
+   const b=e.target.closest('button');if(!b||user?.id!==owner)return;
+   if(b.dataset.unlink)return assign(b.dataset.unlink,null,b);
+   const action=b.dataset.car;if(!action)return;
+   const car=cars.find(v=>v.id===b.closest('[data-car-id]')?.dataset.carId);
+   if(action==='request'){pending={owner,id:car.id};location.hash='solicitud';return}
+   const m=document.querySelector('#modal'),remove=action==='remove';
+   m.innerHTML=`<h3>${remove?'Eliminar vehículo':car?'Editar vehículo':'Agregar vehículo'}</h3><form class="garage-editor">${remove?'<p>¿Quieres eliminar '+esc(name(car))+' de tu garaje? Tus solicitudes y archivos se conservarán.</p>':
+    adminField('nickname','Alias (opcional)',car?.nickname||'','text',false,'maxlength="60" placeholder="Ej. Camioneta del taller"')+
+    '<div class="formgrid">'+adminField('vehicle_make','Marca',car?.vehicle_make||'','text',true,'maxlength="100"')+adminField('vehicle_model','Modelo',car?.vehicle_model||'','text',true,'maxlength="100"')+'</div>'+
+    adminField('vehicle_year','Año',car?.vehicle_year||'','number',false,'min="1900" max="2100"')+
+    '<label class="field">Motor<textarea name="engine" rows="2" maxlength="100">'+esc(car?.engine||'')+'</textarea></label>'+
+    adminField('ecu','Identificación de ECU',car?.ecu||'','text',false,'maxlength="120"')}
+    <p role="alert"></p><div class="row"><button class="btn">${remove?'Eliminar vehículo':'Guardar vehículo'}</button><button type="button" class="tab">Cancelar</button></div></form>`;
+   const editor=m.querySelector('form');editor.querySelector('.tab').onclick=()=>m.close();
+   editor.onsubmit=async ev=>{
+    ev.preventDefault();if(user?.id!==owner)return m.close();
+    const d=Object.fromEntries(new FormData(editor)),save=editor.querySelector('.btn');
+    save.disabled=true;
+    const result=await (remove?api().delete().eq('id',car.id):car?api().update(clean(d)).eq('id',car.id):api().insert(clean(d))).select('id').single();
+    if(user?.id!==owner)return;
+    if(result.error){save.disabled=false;editor.querySelector('p[role]').textContent='No se pudo guardar el cambio. Revisa los datos e intenta de nuevo.';return}
+    if(remove)state.requests.forEach(r=>{if(r.garage_id===car.id)r.garage_id=null});
+    if(editor.isConnected)m.close();render();toast(remove?'Vehículo eliminado.':'Vehículo guardado.');
+   };
+   m.showModal()
+  };
+ }
+ function clean(d){return {nickname:d.nickname.trim(),vehicle_make:d.vehicle_make.trim(),vehicle_model:d.vehicle_model.trim(),vehicle_year:Number(d.vehicle_year)||null,engine:d.engine.trim(),ecu:d.ecu.trim()}}
+ const previous=render;
+ render=function(...args){
+  previous(...args);
+  const root=app.querySelector('[data-garage]'),form=app.querySelector('.tech-form');
+  if(!user||location.hash!=='#solicitud')pending=null;
+  if(!user&&document.querySelector('#modal .garage-editor'))document.querySelector('#modal').close();
+  if(user&&!authBusy&&(root||form))load(root,form);
+ };
 })();
