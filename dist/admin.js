@@ -26,7 +26,7 @@ async function loadAdmin(force=false){
  records.forEach(([k,v])=>adminData[k]=v);adminItems=products.map(productView);state.items=adminItems.filter(p=>p.active);adminRequests=adminData.requests;adminOrders=adminData.orders;adminLoadedFor=owner;
  }catch(error){adminLoadError='No pudimos cargar la información del panel. '+errorVe(error)}finally{adminLoading=false;if(user?.id===owner)render()}
 }
-function setAdmin(t){adminTab=t;inboxState="";inboxPage=0;adminSearch='';courseFocus=null;render();if(adminLoadedFor!==user?.id)loadAdmin()}
+function setAdmin(t,filter=""){adminTab=t;inboxState=filter;inboxPage=0;adminSearch='';courseFocus=null;render();if(adminLoadedFor!==user?.id)loadAdmin()}
 function setAdminSearch(value){adminSearch=value.toLowerCase();const table=document.querySelector('#admin-results');if(table)table.innerHTML=adminSection()}
 function adminToolbar(title,subtitle,action=''){return '<div class="admin-toolbar"><div><h3>'+esc(title)+'</h3><p class="muted">'+esc(subtitle)+'</p></div>'+action+'</div>'}
 const adminNew=(kind,label)=>'<button class="btn" onclick="openAdminEditor(\''+kind+'\',\'\')">'+label+'</button>';
