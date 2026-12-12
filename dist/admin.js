@@ -25,7 +25,7 @@ async function loadAdmin(force=false){
  records.forEach(([k,v])=>adminData[k]=v);adminItems=products.map(productView);state.items=adminItems.filter(p=>p.active);adminRequests=adminData.requests;adminOrders=adminData.orders;adminLoadedFor=owner;
  }catch(error){adminLoadError='No pudimos cargar la información del panel. '+errorVe(error)}finally{adminLoading=false;if(user?.id===owner)render()}
 }
-function setAdmin(t){adminTab=t;adminSearch='';courseFocus=null;render();if(adminLoadedFor!==user?.id)loadAdmin()}
+function setAdmin(t){adminTab=t;inboxState="";inboxPage=0;adminSearch='';courseFocus=null;render();if(adminLoadedFor!==user?.id)loadAdmin()}
 function setAdminSearch(value){adminSearch=value.toLowerCase();const table=document.querySelector('#admin-results');if(table)table.innerHTML=adminSection()}
 function adminToolbar(title,subtitle,action=''){return '<div class="admin-toolbar"><div><h3>'+esc(title)+'</h3><p class="muted">'+esc(subtitle)+'</p></div>'+action+'</div>'}
 const adminNew=(kind,label)=>'<button class="btn" onclick="openAdminEditor(\''+kind+'\',\'\')">'+label+'</button>';
@@ -36,7 +36,7 @@ function adminSection(){
  if(adminTab==='clientes')return adminTable(['Nombre','Teléfono','Fecha de registro'],matchesAdmin(adminData.profiles,['full_name','phone','id']).map(p=>[esc(p.full_name||'Sin nombre'),esc(p.phone||'—'),esc(new Date(p.created_at).toLocaleDateString('es-VE'))]),'Todavía no hay clientes registrados.');
  if(adminTab==='inscripciones')return adminTable(['Alumno','Curso','Estado','Acción'],adminData.enrollments.filter(e=>[profileName(e.user_id),courseName(e.course_id),e.status].some(v=>v.toLowerCase().includes(adminSearch))).map(e=>[esc(profileName(e.user_id)),esc(courseName(e.course_id)),adminStatus(e.status==='active','Activa','Acceso retirado'),'<button class="tab" onclick="toggleEnrollment(\''+e.user_id+'\',\''+e.course_id+'\')">'+(e.status==='active'?'Retirar acceso':'Restablecer acceso')+'</button>']),'Todavía no hay inscripciones.');
  if(adminTab==='pedidos')return adminTable(['Pedido','Cliente','Artículos','Estado','Total'],adminData.orders.map(o=>[esc(o.id.slice(0,8)),esc(profileName(o.user_id)),esc((o.order_items||[]).map(i=>i.name_snapshot+' × '+i.quantity).join(', ')),esc(statuses[o.status]||o.status),esc(o.currency)+' '+numberVe(o.total)]),'Todavía no hay pedidos.');
- if(adminTab==='solicitudes')return requestsTable(true);
+ if(adminTab==='solicitudes')return inbox();
  if(adminTab==='cursos'){if(courseFocus)return courseStructure();return adminTable(['Curso','Instructor','Módulos','Acción'],adminData.courses.map(c=>[esc(courseName(c.id)),esc(c.instructor||'—'),String(adminData.modules.filter(m=>m.course_id===c.id).length),'<div class="row">'+adminEdit('course',c.id)+'<button class="tab" onclick="focusCourse(\''+c.id+'\')">Contenido</button></div>']),'Crea primero un producto de tipo Curso y luego vincúlalo a la academia.');}
  return adminTable(['Producto','Categoría','Precio','Existencias','Estado','Acción'],matchesAdmin(adminItems,['name','slug','cat','kind']).map(p=>[esc(p.name)+'<small class="admin-subtitle">'+esc(kinds[p.kind])+'</small>',esc(p.categories?.name||p.cat),esc(p.currency)+' '+numberVe(p.price),p.stock==null?'—':String(p.stock),adminStatus(p.active),adminEdit('product',p.id)]),'Todavía no hay productos.');
 }
@@ -62,8 +62,67 @@ function openAdminEditor(kind,id,context){
  if(kind==='enrollment'){if(!adminData.profiles.length||!adminData.courses.length){toast('Necesitas al menos un perfil y un curso.');return}openAdminDialog('Nueva inscripción',selectAdmin('user_id','Alumno',adminData.profiles.map(p=>[p.id,p.full_name||p.id.slice(0,8)]))+selectAdmin('course_id','Curso',adminData.courses.map(c=>[c.id,courseName(c.id)])),async d=>{const {error}=await db.from('enrollments').insert({user_id:d.user_id,course_id:d.course_id,status:'active'});if(error)throw error});}
 }
 async function toggleEnrollment(userId,courseId){const e=adminData.enrollments.find(x=>x.user_id===userId&&x.course_id===courseId);if(!e||!state.admin)return;const {error}=await db.from('enrollments').update({status:e.status==='active'?'revoked':'active'}).eq('user_id',userId).eq('course_id',courseId);if(error){toast(errorVe(error));return}await loadAdmin(true);toast('Inscripción actualizada.')}
+let inboxState='', inboxPage=0;
+function inbox(){
+ return `<style>
+ #admin-results .inbox-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,25%) auto;gap:10px;align-items:end}
+ .inbox-tools .field{margin:0}
+ #jobs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+ #jobs article{display:flex;flex-direction:column;gap:10px;overflow-wrap:anywhere;min-width:0}
+ #jobs .tech-request-bottom{margin-top:auto;padding-top:12px;border-top:1px solid #dae1e8;flex-wrap:wrap}
+ #jobs .tech-request-title{flex-wrap:wrap;gap:6px}
+ #jobs h3{margin:0;font-size:21px}
+ #jobs small{color:#52677b}
+ #jobs .tech-badge{background:#e2ecf6;color:#163854}
+ #jobs [data-state=received] .tech-badge{background:#ffead9;color:#883900}
+ #jobs [data-state=delivered] .tech-badge{background:#def5e9;color:#135636}
+ #job-list{scroll-margin-top:100px} #job-count{margin:18px 0;color:#465970;font-size:14px}
+ #job-pages{justify-content:center;margin-top:16px}
+ @media(max-width:750px){
+ #admin-results .inbox-tools{grid-template-columns:minmax(0,1fr) auto}
+ .inbox-tools label:first-child{grid-column:1/-1}
+ .inbox-tools .btn,#jobs .btn{padding:12px;font-size:14px;min-height:48px}
+ }
+ </style><div class="inbox-tools">
+ <label class="field">Buscar solicitud<input type="search" placeholder="Cliente, vehículo, ECU o referencia" value="${esc(adminSearch)}" oninput="adminSearch=this.value;updateInbox(0)"></label>
+ <label class="field">Estado<select onchange="inboxState=this.value;updateInbox(0)"><option value="">Todos</option>${['received','reviewing','quoted','accepted','processing','delivered','cancelled'].map(k=>'<option value="'+k+'" '+(inboxState===k?'selected':'')+'>'+statuses[k]+' ('+adminRequests.filter(r=>r.status===k).length+')</option>').join('')}</select></label>
+ <button class="btn secondary" onclick="loadAdmin(true)">Actualizar</button></div><div id="job-list">${jobList()}</div>`;
+}
+function updateInbox(page,scroll=false){
+ const list=document.getElementById('job-list');
+ if(!list||!state.admin)return;
+ inboxPage=page;
+ list.innerHTML=jobList();
+ if(scroll)list.scrollIntoView({block:'start'});
+}
+function jobList(){
+ const clean=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const words=clean(adminSearch).trim().split(/\s+/);
+ const names=new Map(adminData.profiles.map(p=>[p.id,p.full_name]));
+ const client=r=>names.get(r.user_id)||'Cliente '+String(r.user_id||'').slice(0,8);
+ const vehicle=r=>[r.vehicle_make,r.vehicle_model,r.vehicle_year].filter(Boolean).join(' ');
+ const rows=adminRequests.filter(r=>{
+  if(inboxState&&r.status!==inboxState)return false;
+  const index=clean(['#'+r.id,client(r),vehicle(r),r.engine,r.ecu,r.description,statuses[r.status]].join(' '));
+  return words.every(w=>index.includes(w));
+ }).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+ const pages=Math.ceil(rows.length/12);
+ inboxPage=Math.max(0,Math.min(pages-1,inboxPage));
+ const offset=inboxPage*12;
+ if(!rows.length)return '<p id="job-count" role="status">'+(adminRequests.length?'Sin coincidencias. Cambia la búsqueda o el estado.':'Todavía no hay solicitudes.')+'</p>';
+ return `<p id="job-count" role="status">${offset+1}–${Math.min(offset+12,rows.length)} de ${rows.length} · Más recientes primero</p><div id="jobs">${rows.slice(offset,offset+12).map(r=>`
+ <article class="tech-request-card" data-state="${esc(r.status)}">
+ <div class="tech-request-title"><small>#${esc(r.id.slice(0,8).toUpperCase())} · ${new Date(r.created_at).toLocaleDateString('es-VE')}</small><span class="tech-badge">${esc(statuses[r.status]||'Pendiente')}</span></div>
+ <h3>${esc(vehicle(r))}</h3><b>${esc(client(r))}</b>
+ <small>${esc([r.engine,r.ecu].filter(Boolean).join(' · '))}</small>
+ <div>${esc(String(r.description||'').split('\n')[0].slice(0,120))}</div>
+ <div class="tech-request-bottom"><div><small>Cotización</small><strong>${r.quote_amount==null?'Por definir':esc(r.quote_currency||'USD')+' '+numberVe(r.quote_amount)}</strong></div>
+ <button class="btn" data-tech-action="manage" data-tech-id="${esc(r.id)}">Gestionar</button></div></article>`).join('')}</div>`+
+ (pages>1?`<div class="row" id="job-pages"><button class="tab" onclick="updateInbox(inboxPage-1,true)" ${inboxPage?'':'disabled'}>Anterior</button>${inboxPage+1} / ${pages}<button class="tab" onclick="updateInbox(inboxPage+1,true)" ${inboxPage+1>=pages?'disabled':''}>Siguiente</button></div>`:'');
+}
+
 const adminBaseRender=render;
-render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(location.hash==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
+render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminSearch="";inboxState="";inboxPage=0;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(location.hash==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
 render();
 
 function stockLookupForm() {
