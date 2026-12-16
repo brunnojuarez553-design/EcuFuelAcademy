@@ -86,18 +86,18 @@ function adminSection(){
  if(adminTab==='inscripciones')return adminTable(['Alumno','Curso','Estado','Acción'],adminData.enrollments.filter(e=>[profileName(e.user_id),courseName(e.course_id),e.status].some(v=>v.toLowerCase().includes(adminSearch))).map(e=>[esc(profileName(e.user_id)),esc(courseName(e.course_id)),adminStatus(e.status==='active','Activa','Acceso retirado'),'<button class="tab" onclick="toggleEnrollment(\''+e.user_id+'\',\''+e.course_id+'\')">'+(e.status==='active'?'Retirar acceso':'Restablecer acceso')+'</button>']),'Todavía no hay inscripciones.');
  if(adminTab==='pedidos')return adminTable(['Pedido','Cliente','Artículos','Estado','Total'],adminData.orders.map(o=>[esc(o.id.slice(0,8)),esc(profileName(o.user_id)),esc((o.order_items||[]).map(i=>i.name_snapshot+' × '+i.quantity).join(', ')),esc(statuses[o.status]||o.status),esc(o.currency)+' '+numberVe(o.total)]),'Todavía no hay pedidos.');
  if(adminTab==='solicitudes')return inbox();
- if(adminTab==='cursos'){if(courseFocus)return courseStructure();return adminTable(['Curso','Instructor','Módulos','Acción'],adminData.courses.map(c=>[esc(courseName(c.id)),esc(c.instructor||'—'),String(adminData.modules.filter(m=>m.course_id===c.id).length),'<div class="row">'+adminEdit('course',c.id)+'<button class="tab" onclick="focusCourse(\''+c.id+'\')">Contenido</button></div>']),'Crea primero un producto de tipo Curso y luego vincúlalo a la academia.');}
+ if(adminTab==='cursos'){if(courseFocus)return courseStructure();return adminTable(['Curso','Instructor','Módulos','Acción'],adminData.courses.map(c=>[esc(courseName(c.id)),esc(c.instructor||'—'),String(adminData.modules.filter(m=>m.course_id===c.id).length),'<div class="row">'+adminEdit('course',c.id)+'<button class="tab" onclick="focusCourse(\''+c.id+'\')">Contenido</button></div>']),'Crea un curso con su temario o vincula un producto existente.');}
  return catalogActions()+adminTable(['Producto','Categoría','Precio','Existencias','Estado','Acción'],matchesAdmin(adminItems,['name','slug','cat','kind']).map(p=>[coverThumb(p)+esc(p.name)+'<small class="admin-subtitle">'+esc(kinds[p.kind])+'</small>',esc(p.categories?.name||p.cat),p.price==null?'Precio pendiente':esc(p.currency)+' '+numberVe(p.price),p.stock==null?'—':String(p.stock),adminStatus(p.active),adminEdit('product',p.id)+catalogButtons(p)]),'Todavía no hay productos.');
 }
 function profileName(id){return adminData.profiles.find(p=>p.id===id)?.full_name||id.slice(0,8)}
 function courseName(id){const c=adminData.courses.find(c=>c.id===id);return adminItems.find(p=>p.id===c?.product_id)?.name||'Curso'}
 function focusCourse(id){courseFocus=id;render()}
-function courseStructure(){const c=adminData.courses.find(x=>x.id===courseFocus);if(!c)return empty('Curso no disponible.');const modules=adminData.modules.filter(m=>m.course_id===c.id).sort((a,b)=>a.position-b.position);return '<div class="admin-course-head"><button class="tab" onclick="focusCourse(null)">Volver a cursos</button><h3>'+esc(courseName(c.id))+'</h3>'+adminNew('module','Nuevo módulo')+'</div>'+ (modules.length?modules.map(m=>'<article class="admin-module"><div class="admin-toolbar"><div><h3>'+esc(m.title)+'</h3><p class="muted">Orden '+m.position+'</p></div><div class="row">'+adminEdit('module',m.id)+'<button class="tab" onclick="openAdminEditor(\'lesson\',\'\',\''+m.id+'\')">Nueva lección</button></div></div>'+adminTable(['Lección','Duración','Estado','Acción'],adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>[esc(l.title),l.duration_seconds==null?'—':Math.floor(l.duration_seconds/60)+' min',adminStatus(l.published),adminEdit('lesson',l.id)+' <button class="tab" onclick="editMedia(\''+l.id+'\')">Recursos</button>']),'Todavía no hay lecciones.')+'</article>').join(''):empty('Todavía no hay módulos.'))}
+function courseStructure(){const c=adminData.courses.find(x=>x.id===courseFocus);if(!c)return empty('Curso no disponible.');const modules=adminData.modules.filter(m=>m.course_id===c.id).sort((a,b)=>a.position-b.position);return '<div class="admin-course-head"><button class="tab" onclick="focusCourse(null)">Volver a cursos</button><h3>'+esc(courseName(c.id))+'</h3>'+'<button class="tab" onclick="academyReport()">Progreso de alumnos</button><button class="tab" onclick="academyPreview()">Vista previa</button>'+adminNew('module','Nuevo módulo')+'</div>'+ (modules.length?modules.map(m=>'<article class="admin-module"><div class="admin-toolbar"><div><h3>'+esc(m.title)+'</h3><p class="muted">Orden '+m.position+'</p></div><div class="row">'+adminEdit('module',m.id)+'<button class="tab" onclick="openAdminEditor(\'lesson\',\'\',\''+m.id+'\')">Nueva lección</button></div></div>'+adminTable(['Lección','Duración','Estado','Acción'],adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>[esc(l.title),l.duration_seconds==null?'—':Math.floor(l.duration_seconds/60)+' min',adminStatus(l.published),adminEdit('lesson',l.id)+' <button class="tab" onclick="editMedia(\''+l.id+'\')">Recursos</button>']),'Todavía no hay lecciones.')+'</article>').join(''):empty('Todavía no hay módulos.'))}
 function admin(){
  const h=heading('Administración','Panel administrativo','Administra el catálogo, la academia, los clientes y las operaciones.');
  if(authBusy)return h+section(empty('Verificando permisos…'));
  if(!state.admin)return h+section(empty('Esta área requiere permisos administrativos.')+btn('Mi cuenta','#cuenta'));
- const titles={resumen:['Resumen general','Datos acumulados de los registros cargados.','<button class="btn" onclick="loadAdmin(true)">Actualizar</button>'],stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.',adminNew('course','Nuevo curso')],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
+ const titles={resumen:['Resumen general','Datos acumulados de los registros cargados.','<button class="btn" onclick="loadAdmin(true)">Actualizar</button>'],stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.','<div class="row"><button class="btn" onclick="academyStart()">Crear curso</button>'+adminNew('course','Vincular producto')+'</div>'],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
  const meta=titles[adminTab]||titles.catalogo;
  return h+section(tabs(adminTabs,adminTab,'setAdmin')+(adminLoading?empty('Cargando información…'):adminLoadError?notice(esc(adminLoadError))+'<button class="btn" onclick="loadAdmin(true)">Intentar de nuevo</button>':adminToolbar(...meta)+( ['catalogo','categorias','clientes','inscripciones'].includes(adminTab)?'<div class="filters"><input class="search" aria-label="Buscar registros" placeholder="Buscar registros…" value="'+esc(adminSearch)+'" oninput="setAdminSearch(this.value)"></div>':'')+'<div id="admin-results">'+adminSection()+'</div>'));
 }
@@ -355,7 +355,7 @@ async function lessonMedia(container,id,editing=false){
  }
  if(editing){
   const editor=document.createElement('div');
-  editor.innerHTML='<form><label class="field">ID del video en Bunny Stream<input required name="video" placeholder="Identificador del video" value="'+esc(video?.video_id||'')+'"></label><button class="btn">Guardar video</button></form><hr><form><label class="field">Material descargable · hasta 3 MB<input type="file" name="file" required></label><button class="btn">Subir material</button></form><p role="status"></p>';
+  editor.innerHTML='<form><label class="field">ID del video en Bunny Stream<input required name="video" placeholder="Identificador del video" value="'+esc(video?.video_id||'')+'"></label><button class="btn">Guardar video</button></form><hr><form><label class="field">Materiales · hasta 3 MB por archivo<input type="file" style="max-width:100%" name="file" multiple required></label><button class="btn">Subir material</button></form><p role="status"></p>';
   container.append(editor);
   const [v,f]=editor.querySelectorAll('form'),msg=editor.querySelector('p');
   editor.onsubmit=async e=>{
@@ -369,10 +369,15 @@ async function lessonMedia(container,id,editing=false){
      const result=await (video?table.update({video_id}).eq('id',video.id):table.insert({lesson_id:id,kind:'video',label:'Video de la lección',video_id})).select('id').single();
      if(result.error)throw Error('No se pudo vincular el video.');
     }else{
-     const file=f.elements.file.files[0];
+     const chosen=[...f.elements.file.files];for(const file of chosen){
      if(!file?.size||file.size>3145728||file.name.length>160)throw Error('Elige un archivo de hasta 3 MB con un nombre de hasta 160 caracteres.');
+     }
+     let done=0;
+     for(const file of chosen){
+     msg.textContent='Subiendo '+(done+1)+' de '+chosen.length+' · '+file.name;
      const data=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=()=>fail(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file)});
-     await academyFile('upload',id,{name:file.name,data});
+     try{await academyFile('upload',id,{name:file.name,data});done++}catch{f.reset();throw Error('Se guardaron '+done+' archivos. Reintenta desde '+file.name+'.')}
+     }
     }
     toast('Recurso guardado.');lessonMedia(container,id,true);
    }catch(err){msg.textContent=err.message;b.disabled=false}
@@ -543,4 +548,64 @@ async function catalogAssets(pid){
  }catch(err){info.textContent=(err.catalog||'La carga se interrumpió.')+' Archivos vinculados en este lote · '+n}
  finally{input.value='';btn.disabled=input.disabled=btn.nextElementSibling.disabled=false}
  }
+}
+
+function academyStart(){
+ if(!state.admin)return;
+ openAdminDialog('Crear curso',adminField('name','Nombre del curso','','text',true)+adminField('teacher','Instructor')+adminField('usd','Precio en USD','','number',true,'min="0.01" step="0.01"')+adminArea('summary','Descripción','')+`
+ <label class="field">Temario por módulos<textarea required name="outline" rows="7" placeholder="# Diagnóstico inicial&#10;Uso del escáner&#10;Lectura de códigos&#10;# Práctica&#10;Caso de taller"></textarea></label>
+ <p>Inicia cada módulo con # y escribe una clase por línea.</p><div data-outline></div>
+ <p>Al guardar, la ficha del curso se publicará en la Academia. Las clases quedarán en borrador para que puedas agregar el contenido antes de habilitarlas.</p>`,async d=>{
+ const outline=read(d.outline);
+ const slug=d.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ if(!slug||!outline||outline.some(m=>!m.lessons.length)||outline.length>50)throw catalogErrorMsg('Revisa el nombre y el temario. Incluye al menos una clase por módulo y hasta 50 módulos.');
+ const r=await db.rpc('academy_start',{title_in:d.name.trim(),slug_in:slug,teacher:d.teacher.trim(),summary_in:d.summary,usd:Number(d.usd),outline});
+ if(r.error)throw r.error;
+ courseFocus=r.data
+ });
+ function read(value){
+ const groups=[];
+ for(const line of value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)){
+ if(line.startsWith('#')){
+ const title=line.replace(/^#+/,'').trim();if(!title)return null;
+ groups.push({title,lessons:[]})
+ }else if(groups.length)groups.at(-1).lessons.push(line);else return null
+ }
+ return groups.length?groups:null
+ }
+ const f=document.querySelector('#modal form');
+ f.elements.outline.oninput=e=>{
+ const groups=read(e.target.value);
+ f.querySelector('[data-outline]').textContent=groups?'Módulos · '+groups.length+'   |   Clases · '+groups.reduce((n,m)=>n+m.lessons.length,0):'Empieza con # y el nombre del módulo.'
+ }
+}
+function academyDialog(title){
+ const m=document.querySelector('#modal');
+ m.innerHTML=`<button class="tab" style="float:right" onclick="this.closest('dialog').close()">Cerrar</button><h3>${title}</h3><p style="overflow-wrap:anywhere">${esc(courseName(courseFocus))}</p><div data-body style="overflow-wrap:anywhere"></div>`;
+ m.showModal();return m.querySelector('[data-body]')
+}
+async function academyReport(){
+ if(!state.admin)return;
+ const body=academyDialog('Progreso de alumnos');body.textContent='Consultando inscripciones…';
+ const r=await db.rpc('academy_report',{cid:courseFocus});
+ if(!body.isConnected)return;
+ if(r.error||!r.data.length){body.textContent=r.error?'No se pudo consultar el progreso.':'Este curso aún no tiene alumnos activos.';return}
+ body.innerHTML='<p>Se cuentan las clases publicadas que cada alumno marcó como estudiadas.</p>'+r.data.map(x=>{
+ const pct=x.total?Math.round(x.finished*100/x.total):0;
+ return `<article style="padding:16px 0;border-top:1px solid #ccd6df"><b>${esc(profileName(x.student))}</b><p>${x.total?x.finished+' de '+x.total+' clases · '+pct+' %':'Sin clases publicadas'}</p><progress style="width:100%;accent-color:#eb641c" max="100" value="${pct}"></progress><small>${x.last_change?'Último avance · '+new Date(x.last_change).toLocaleDateString('es-VE'):'Sin avance registrado'}</small></article>`
+ }).join('')
+}
+function academyPreview(){
+ if(!state.admin)return;
+ const body=academyDialog('Vista previa del curso');
+ const modules=adminData.modules.filter(m=>m.course_id===courseFocus).sort((a,b)=>a.position-b.position);
+ const lessons=modules.flatMap(m=>adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>({...l,group:m.title})));
+ if(!lessons.length){body.textContent='Agrega una lección para ver su contenido.';return}
+ body.innerHTML=`<label class="field">Lección<select style="width:100%;min-width:0">${lessons.map(l=>'<option>'+esc(l.group+' · '+l.title)+'</option>').join('')}</select></label><div data-preview></div>`;
+ const select=body.querySelector('select'),view=body.querySelector('[data-preview]');
+ select.onchange=()=>{
+ const l=lessons[select.selectedIndex];
+ view.innerHTML=adminStatus(l.published,'Publicada','Borrador')+'<h3>'+esc(l.title)+'</h3><p style="white-space:pre-wrap">'+esc(l.description||'Sin descripción')+'</p><div data-media></div>';
+ lessonMedia(view.querySelector('[data-media]'),l.id)
+ };select.onchange()
 }
