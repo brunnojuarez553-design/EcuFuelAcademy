@@ -1,0 +1,54 @@
+<!doctype html><html lang="es-VE"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Certificado | ECU Fuel Academy</title>
+<style>
+@font-face{font-family:DM;src:url(assets/dm-sans.woff2)}
+@font-face{font-family:Bar;src:url(assets/barlow-condensed.woff2)}
+*{box-sizing:border-box}body{margin:0;padding:3vw;background:#e8edf3;color:#102238;font:16px DM,sans-serif}
+main,nav{max-width:1060px;margin:auto}nav,header,footer{display:flex;align-items:center;justify-content:space-between;gap:18px}
+nav{margin-bottom:20px}button,a{font:700 15px DM,sans-serif;color:#12273b}button{border:0;border-radius:9px;background:#ff812f;padding:14px;cursor:pointer}
+article{background:white;padding:4% 6%;border-left:14px solid #102238;box-shadow:0 12px 48px #12273b18}
+header{border-bottom:2px solid #102238;padding-bottom:15px}img{width:90px}b{font-size:12px;letter-spacing:2px;text-transform:uppercase}header b{color:#ab4700;text-align:right}
+h1,h2,h3,p{margin:10px 0;overflow-wrap:anywhere}h1{font:700 clamp(34px,5.5vw,68px)/1 Bar,sans-serif;text-transform:uppercase;margin:28px 0 18px}
+h2{font-size:clamp(26px,4vw,44px);color:#ae4300}h3{font-size:clamp(21px,3vw,30px)}p{color:#465a71}
+footer{border-top:1px solid #b9c5d2;margin-top:32px;padding-top:16px}small{display:block;overflow-wrap:anywhere}svg{width:134px;height:134px;display:block}footer div:first-child{min-width:0}
+@media screen and (max-width:560px){footer{flex-direction:column;align-items:start}article{border-width:6px}img{width:64px}b{font-size:10px}nav{flex-wrap:wrap}}
+@page{size:A4 landscape;margin:10mm}
+@media print{nav{display:none}body{padding:0;background:white}article{box-shadow:none;padding:11mm 12mm;border-color:#102238}h1{font-size:51px;margin:26px 0}h2{font-size:30px}h3{font-size:22px}img{width:82px}footer{margin-top:34px}svg{width:138px;height:138px}body.long h2,body.long h3{font-size:17px}}
+</style>
+<nav><a href="/#cuenta">Volver a mi cuenta</a><button hidden onclick="window.print()">Imprimir o guardar en PDF</button></nav>
+<main role="status">Verificando certificado…</main>
+<template><article>
+<header><img src="assets/logo-transparent.png" alt="ECU Fuel Academy"><b>ECU Fuel Academy · Formación automotriz</b></header>
+<h1>Certificado de finalización</h1><p>ECU Fuel Academy hace constar que</p><h2></h2>
+<p>completó las lecciones del curso en línea</p><h3></h3><p id="teacher"></p>
+<footer><div><b id="valid">Registro verificado</b><p id="date"></p><small id="code"></small><small>Verificación en ecufuelacademy.com</small></div><div id="qr"></div></footer>
+</article></template>
+<script src="assets/supabase.js"></script><script src="config.js"></script><script src="qr.js"></script>
+<script>
+(async()=>{
+const main=document.querySelector('main'),args=new URLSearchParams(location.hash.slice(1));
+const db=supabase.createClient(ECU_CONFIG.url,ECU_CONFIG.key,{auth:{detectSessionInUrl:false}});
+try{
+let token=args.get('id');
+if(args.has('curso')){
+ const {data,error}=await db.rpc('my_certificate',{cid:args.get('curso')});
+ if(error||!data){main.textContent='Para obtener tu certificado, inicia sesión, completa tu nombre en Mi perfil y verifica que hayas terminado todas las clases del curso con una inscripción activa.';return}
+ token=data;history.replaceState(null,'','#id='+token)
+}
+if(!/^[0-9a-f-]{36}$/i.test(token||'')){main.textContent='Código de certificado inválido.';return}
+const {data,error}=await db.rpc('verify_certificate',{token});if(error)throw error;
+const row=data[0];if(!row){main.textContent='No se encontró un certificado vigente con este código.';return}
+main.replaceChildren(document.querySelector('template').content.cloneNode(true));
+const show=(selector,value)=>main.querySelector(selector).textContent=value;
+show('h2',row.holder);show('h3',row.title);
+if(row.instructor)show('#teacher','Instructor · '+row.instructor);
+if(!row.personal){show('h1','Certificado verificado');show('article > p','Iniciales del alumno');show('h2 + p','Curso completado')}
+show('#date','Emitido el '+new Date(row.issued).toLocaleDateString('es-VE',{dateStyle:'long',timeZone:'America/Caracas'}));
+show('#code',token);
+const qr=qrcode(0,'M');qr.addData('https://ecufuelacademy.com/certificado.html#id='+token);qr.make();
+main.querySelector('#qr').innerHTML=qr.createSvgTag(4,16);
+if(main.innerText.length>420)document.body.classList.add('long');
+document.querySelector('button').hidden=!row.personal
+}catch{main.textContent='No pudimos verificar el certificado. Vuelve a intentarlo.'}
+})();
+</script></html>
