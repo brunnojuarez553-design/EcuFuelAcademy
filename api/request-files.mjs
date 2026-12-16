@@ -58,7 +58,11 @@ export default async function handler(req, res) {
    res.setHeader('Content-Type', 'application/octet-stream');
    res.setHeader('X-Content-Type-Options', 'nosniff');
    res.setHeader('Content-Disposition', 'attachment; filename="' + file.label.replace(/[^a-zA-Z0-9._ -]/g, '_') + '"');
-   return res.status(200).send(Buffer.from(await upstream.arrayBuffer()));
+   const payload=Buffer.from(await upstream.arrayBuffer());
+   if(file.purpose==='delivery'){
+    try{await db.rpc('log_delivery_download',{ticket:requestId,file_id:downloadId})}catch{}
+   }
+   return res.status(200).send(payload);
   }
 
   if (action !== 'upload' || !['input', 'delivery', 'chat'].includes(purpose) ||

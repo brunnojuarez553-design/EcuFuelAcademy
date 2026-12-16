@@ -15,15 +15,15 @@ function adminCheck(name,label,checked){return '<label class="field admin-check"
 function adminTable(head,rows,emptyText){return rows.length?'<div class="tablebox"><table><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':empty(emptyText)}
 const adminEdit=(kind,id,label='Editar')=>'<button class="tab" onclick="openAdminEditor(\''+kind+'\',\''+id+'\')">'+label+'</button>';
 const adminStatus=(on,yes='Publicado',no='Borrador')=>'<span class="admin-status '+(on?'is-active':'')+'">'+(on?yes:no)+'</span>';
-function openAdminDialog(title,body,submit){const m=document.querySelector('#modal');m.innerHTML='<h3>'+esc(title)+'</h3><form>'+body+'<div class="admin-error" role="alert"></div><div class="row"><button class="btn">Guardar</button><button type="button" class="btn secondary" onclick="this.closest(\'dialog\').close()">Cancelar</button></div></form>';m.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,b=form.querySelector('button');b.disabled=true;form.querySelector('.admin-error').textContent='';try{await submit(Object.fromEntries(new FormData(form)));m.close();await loadAdmin(true);toast('Cambios guardados.')}catch(error){form.querySelector('.admin-error').textContent=errorVe(error)}finally{b.disabled=false}});m.showModal()}
+function openAdminDialog(title,body,submit){const m=document.querySelector('#modal');m.innerHTML='<h3>'+esc(title)+'</h3><form style="grid-template-columns:minmax(0,1fr)">'+body+'<div class="admin-error" role="alert"></div><div class="row"><button class="btn">Guardar</button><button type="button" class="btn secondary" onclick="this.closest(\'dialog\').close()">Cancelar</button></div></form>';m.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const form=e.target,b=form.querySelector('button:not([type=button])');b.disabled=true;form.querySelector('.admin-error').textContent='';try{await submit(Object.fromEntries(new FormData(form)));m.close();await loadAdmin(true);toast('Cambios guardados.')}catch(error){form.querySelector('.admin-error').textContent=error.catalog||errorVe(error)}finally{b.disabled=false}});m.showModal()}
 async function adminWrite(table,id,payload){if(!state.admin)throw Error('Se requieren permisos administrativos.');let query=id?db.from(table).update(payload).eq('id',id):db.from(table).insert(payload);const {error}=await query.select('id').single();if(error)throw error}
 async function loadAdmin(force=false){
  if(!state.admin||!user||adminLoading||(!force&&adminLoadedFor===user.id))return;
  const owner=user.id;adminLoading=true;adminLoadError='';render();
  try{const jobs=[['categories','categories','*'],['courses','courses','*'],['modules','course_modules','*'],['lessons','lessons','*'],['profiles','profiles','id,full_name,phone,created_at'],['enrollments','enrollments','*'],['orders','orders','*,order_items(name_snapshot,quantity)'],['requests','technical_requests','*']];
- const records=await Promise.all(jobs.map(async([k,t,s])=>[k,await get(t,s)]));const products=await get('products','*,categories(name)');
+ const records=await Promise.all(jobs.map(async([k,t,s])=>[k,await get(t,s)]));const products=await get('products','*,categories(name)');const downloads=await db.from('delivery_downloads').select('asset',{count:'exact',head:true});
  if(!state.admin||user?.id!==owner)return;
- records.forEach(([k,v])=>adminData[k]=v);adminItems=products.map(productView);state.items=adminItems.filter(p=>p.active);adminRequests=adminData.requests;adminOrders=adminData.orders;adminLoadedFor=owner;
+ adminData.downloadCount=downloads.count;records.forEach(([k,v])=>adminData[k]=v);adminItems=products.map(productView);state.items=adminItems.filter(p=>p.active);adminRequests=adminData.requests;adminOrders=adminData.orders;adminLoadedFor=owner;
  }catch(error){adminLoadError='No pudimos cargar la información del panel. '+errorVe(error)}finally{adminLoading=false;if(user?.id===owner)render()}
 }
 function setAdmin(t,filter=""){adminTab=t;inboxState=filter;inboxPage=0;adminSearch='';courseFocus=null;render();if(adminLoadedFor!==user?.id)loadAdmin()}
@@ -76,7 +76,7 @@ function adminOverview(){
  ${open.slice(0,5).map(r=>`<button data-tech-action="manage" data-tech-id="${esc(r.id)}"><span><b>${esc([r.vehicle_make,r.vehicle_model].join(' '))}</b><small>${esc(profileName(r.user_id||''))} · ${new Date(r.created_at).toLocaleDateString('es-VE')}</small></span><span class="tech-badge">${esc(statuses[r.status]||'Pendiente')}</span></button>`).join('')}</div>
  <div class="ecu-income"><b>Ingresos registrados</b>${income.size?[...income].map(([currency,cents])=>'<strong>'+esc(currency)+' '+numberVe(cents/100)+'</strong>').join(''):'<p>Sin pagos registrados</p>'}
  <small>Solo pedidos con estado «Pagado». Las cotizaciones no se incluyen.</small>
- <button class="btn" onclick="setAdmin('pedidos')">Ver pedidos</button></div></div>`;
+ <p>Descargas de entregas por clientes · ${adminData.downloadCount??"—"}</p><small>Desde la activación del registro. Incluye repeticiones.</small><button class="btn" onclick="setAdmin('pedidos')">Ver pedidos</button></div></div>`;
 }
 function adminSection(){
  if(adminTab==='resumen')return adminOverview();
@@ -87,7 +87,7 @@ function adminSection(){
  if(adminTab==='pedidos')return adminTable(['Pedido','Cliente','Artículos','Estado','Total'],adminData.orders.map(o=>[esc(o.id.slice(0,8)),esc(profileName(o.user_id)),esc((o.order_items||[]).map(i=>i.name_snapshot+' × '+i.quantity).join(', ')),esc(statuses[o.status]||o.status),esc(o.currency)+' '+numberVe(o.total)]),'Todavía no hay pedidos.');
  if(adminTab==='solicitudes')return inbox();
  if(adminTab==='cursos'){if(courseFocus)return courseStructure();return adminTable(['Curso','Instructor','Módulos','Acción'],adminData.courses.map(c=>[esc(courseName(c.id)),esc(c.instructor||'—'),String(adminData.modules.filter(m=>m.course_id===c.id).length),'<div class="row">'+adminEdit('course',c.id)+'<button class="tab" onclick="focusCourse(\''+c.id+'\')">Contenido</button></div>']),'Crea primero un producto de tipo Curso y luego vincúlalo a la academia.');}
- return adminTable(['Producto','Categoría','Precio','Existencias','Estado','Acción'],matchesAdmin(adminItems,['name','slug','cat','kind']).map(p=>[esc(p.name)+'<small class="admin-subtitle">'+esc(kinds[p.kind])+'</small>',esc(p.categories?.name||p.cat),p.price==null?'Precio pendiente':esc(p.currency)+' '+numberVe(p.price),p.stock==null?'—':String(p.stock),adminStatus(p.active),adminEdit('product',p.id)]),'Todavía no hay productos.');
+ return catalogActions()+adminTable(['Producto','Categoría','Precio','Existencias','Estado','Acción'],matchesAdmin(adminItems,['name','slug','cat','kind']).map(p=>[coverThumb(p)+esc(p.name)+'<small class="admin-subtitle">'+esc(kinds[p.kind])+'</small>',esc(p.categories?.name||p.cat),p.price==null?'Precio pendiente':esc(p.currency)+' '+numberVe(p.price),p.stock==null?'—':String(p.stock),adminStatus(p.active),adminEdit('product',p.id)+catalogButtons(p)]),'Todavía no hay productos.');
 }
 function profileName(id){return adminData.profiles.find(p=>p.id===id)?.full_name||id.slice(0,8)}
 function courseName(id){const c=adminData.courses.find(c=>c.id===id);return adminItems.find(p=>p.id===c?.product_id)?.name||'Curso'}
@@ -103,7 +103,7 @@ function admin(){
 }
 function openAdminEditor(kind,id,context){
  if(!state.admin)return;
- if(kind==='product'){const p=adminItems.find(x=>x.id===id)||{};const categories=adminData.categories.map(c=>[c.id,c.name]);openAdminDialog(id?'Editar producto':'Nuevo producto',adminField('name','Nombre',p.name,'text',true)+adminField('slug','Identificador del enlace',p.slug,'text',true,'pattern="[a-z0-9]+(-[a-z0-9]+)*"')+selectAdmin('kind','Tipo',Object.entries(kinds),p.kind||'physical')+'<label class="field">Categoría<select name="category_id"><option value="">Sin categoría</option>'+categories.map(([v,t])=>'<option value="'+v+'" '+(p.category_id===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><div class="formgrid">'+adminField('price','Precio (opcional para software en borrador)',p.price,'number',false,'min="0" step=".01"')+adminField('currency','Moneda',p.currency||'USD','text',true,'pattern="[A-Z]{3}" maxlength="3"')+adminField('stock','Cantidad disponible (opcional)',p.stock,'number',false,'min="0" step="1"')+'</div>'+adminField('image_url','Enlace HTTPS de la imagen',p.image_url,'url',false,'pattern="https://.+"')+adminArea('description','Descripción',p.description)+adminCheck('active','Publicado',p.active),d=>{if((d.kind!=='software'&&d.price==='')||(d.kind==='software'&&d.active&&!(Number(d.price)>0)))throw Error('Indica el precio antes de publicar.');return adminWrite('products',id,{name:d.name.trim(),slug:d.slug,kind:d.kind,category_id:d.category_id||null,price:d.price===''?null:Number(d.price),currency:d.currency,stock:d.stock===''?null:Number(d.stock),image_url:d.image_url||null,description:d.description,active:!!d.active})});return}
+ if(kind==='product'){const p=adminItems.find(x=>x.id===id)||{};const categories=adminData.categories.map(c=>[c.id,c.name]);openAdminDialog(id?'Editar producto':'Nuevo producto',adminField('name','Nombre',p.name,'text',true)+adminField('slug','Identificador del enlace',p.slug,'text',true,'pattern="[a-z0-9]+(-[a-z0-9]+)*"')+selectAdmin('kind','Tipo',Object.entries(kinds),p.kind||'physical')+'<label class="field">Categoría<select name="category_id"><option value="">Sin categoría</option>'+categories.map(([v,t])=>'<option value="'+v+'" '+(p.category_id===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><div class="formgrid">'+adminField('price','Precio (opcional para software en borrador)',p.price,'number',false,'min="0" step=".01"')+adminField('currency','Moneda',p.currency||'USD','text',true,'pattern="[A-Z]{3}" maxlength="3"')+adminField('stock','Cantidad disponible (opcional)',p.stock,'number',false,'min="0" step="1"')+'</div>'+adminField('image_url','Enlace HTTPS de la imagen',p.image_url,'url',false,'pattern="https://.+"')+adminArea('description','Descripción',p.description)+adminCheck('active','Publicado',p.active)+coverFields(),async d=>{if((d.kind!=='software'&&d.price==='')||(d.kind==='software'&&d.active&&!(Number(d.price)>0)))throw catalogErrorMsg('Indica el precio antes de publicar.');await saveCover(d);return adminWrite('products',id,{name:d.name.trim(),slug:d.slug,kind:d.kind,category_id:d.category_id||null,price:d.price===''?null:Number(d.price),currency:d.currency,stock:d.stock===''?null:Number(d.stock),image_url:d.image_url||null,description:d.description,active:!!d.active})});setupPreview();return}
  if(kind==='category'){const c=adminData.categories.find(x=>x.id===id)||{};openAdminDialog(id?'Editar categoría':'Nueva categoría',adminField('name','Nombre',c.name,'text',true)+adminField('slug','Identificador del enlace',c.slug,'text',true,'pattern="[a-z0-9]+(-[a-z0-9]+)*"')+selectAdmin('kind','Tipo',Object.entries(categoryKinds),c.kind||'equipment')+adminCheck('active','Publicada',c.active),d=>adminWrite('categories',id,{name:d.name.trim(),slug:d.slug,kind:d.kind,active:!!d.active}));return}
  if(kind==='course'){const c=adminData.courses.find(x=>x.id===id)||{};const products=adminItems.filter(p=>p.kind==='course'&&(!adminData.courses.some(x=>x.product_id===p.id)||p.id===c.product_id));if(!products.length){toast('Crea un producto de tipo Curso antes de configurar el contenido.');return}openAdminDialog(id?'Editar curso':'Nuevo curso',selectAdmin('product_id','Producto vinculado',products.map(p=>[p.id,p.name]),c.product_id)+adminField('instructor','Instructor',c.instructor)+adminField('duration_minutes','Duración en minutos',c.duration_minutes,'number',false,'min="0" step="1"')+adminArea('requirements','Requisitos',c.requirements)+adminArea('syllabus','Contenido del curso',c.syllabus),d=>adminWrite('courses',id,{product_id:d.product_id,instructor:d.instructor||null,duration_minutes:d.duration_minutes===''?null:Number(d.duration_minutes),requirements:d.requirements,syllabus:d.syllabus}));return}
  if(kind==='module'){const m=adminData.modules.find(x=>x.id===id)||{},courseId=m.course_id||courseFocus;if(!courseId)return;const next=Math.max(0,...adminData.modules.filter(x=>x.course_id===courseId).map(x=>x.position))+1;openAdminDialog(id?'Editar módulo':'Nuevo módulo',adminField('title','Título',m.title,'text',true)+adminField('position','Orden',m.position??next,'number',true,'min="0" step="1"'),d=>adminWrite('course_modules',id,{course_id:courseId,title:d.title.trim(),position:Number(d.position)}));return}
@@ -359,7 +359,7 @@ async function lessonMedia(container,id,editing=false){
   container.append(editor);
   const [v,f]=editor.querySelectorAll('form'),msg=editor.querySelector('p');
   editor.onsubmit=async e=>{
-   e.preventDefault();const form=e.target,b=form.querySelector('button');if(b.disabled)return;
+   e.preventDefault();const form=e.target,b=form.querySelector('button:not([type=button])');if(b.disabled)return;
    b.disabled=true;msg.textContent='Guardando…';
    try{
     if(form===v){
@@ -442,3 +442,105 @@ function editMedia(id){
  }
  }
 })();
+
+function catalogErrorMsg(catalog){return Object.assign(Error(catalog),{catalog})}
+function coverThumb(p){return /^https:\/\//.test(p.image_url)?'<img width="64" height="44" style="object-fit:contain;display:block" src="'+esc(p.image_url)+'" alt="">':''}
+function catalogActions(){return `<div class="row" style="margin:14px 0"><button class="tab" onclick="catalogBatch()">Importar productos</button><button class="tab" onclick="draftPrices()">Precios por lote</button></div>`}
+function catalogButtons(p){return `<button class="tab" onclick="catalogAssets('${p.id}')">Archivos</button>`}
+function coverFields(){return `<label class="field">Subir portada pública<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label><small>JPG, PNG o WebP hasta 3 MB. La foto seleccionada reemplaza el enlace al guardar.</small><details open><summary>Vista previa</summary><article id="sample" style="padding:16px;overflow-wrap:anywhere;background:#edf2f7;color:#122437;border-radius:12px"></article></details>`}
+function setupPreview(){
+ const f=document.querySelector('#modal form');let src;
+ function show(){
+ const d=new FormData(f),file=d.get('cover');if(src)URL.revokeObjectURL(src);
+ src=file?.size?URL.createObjectURL(file):null;
+ const url=src||d.get('image_url');
+ f.querySelector('#sample').innerHTML=(src||/^https:\/\//.test(url)?'<img referrerpolicy="no-referrer" style="width:100%;height:160px;object-fit:contain" src="'+esc(url)+'" alt="Portada">':'')+'<h4>'+esc(d.get('name')||'Nombre del producto')+'</h4><p>'+esc(d.get('description'))+'</p><b>'+esc(d.get('price')?d.get('currency')+' '+d.get('price'):'Precio pendiente')+'</b>'
+ }
+ f.oninput=show;show();f.closest('dialog').addEventListener('close',()=>{if(src)URL.revokeObjectURL(src)},{once:true})
+}
+async function saveCover(d){
+ const file=d.cover;if(!file?.size)return;
+ if(file.size>3145728||!['image/jpeg','image/webp','image/png'].includes(file.type))throw catalogErrorMsg('Selecciona una imagen válida de hasta 3 MB.');
+ const key=crypto.randomUUID()+'.'+file.type.split('/')[1],bucket=db.storage.from('catalog-covers');
+ const r=await bucket.upload(key,file);if(r.error)throw r.error;
+ d.image_url=bucket.getPublicUrl(key).data.publicUrl
+}
+function draftPrices(){
+ const rows=matchesAdmin(adminItems,['name','slug','cat','kind']).filter(p=>!p.active&&p.currency==='USD');
+ if(!rows.length)return toast('No hay borradores en USD para esta búsqueda.');
+ openAdminDialog('Precios por lote',adminField('amount','Precio unitario en USD','','number',true,'min=".01" step=".01"')+'<p>Selecciona los borradores que deseas modificar.</p>'+adminCheck('all','Seleccionar todos',false)+rows.map(p=>adminCheck(p.id,p.name+' · '+(p.price==null?'Pendiente':'USD '+p.price),false)).join(''),async d=>{
+ const ids=rows.filter(p=>d[p.id]).map(p=>p.id);
+ if(!ids.length)throw catalogErrorMsg('Selecciona al menos un producto.');
+ if(!confirm('¿Asignar USD '+d.amount+' a cada uno de los '+ids.length+' borradores seleccionados?'))throw catalogErrorMsg('Los precios siguen sin cambios.');
+ const r=await db.rpc('catalog_prices',{ids,amount:Number(d.amount)});if(r.error)throw r.error
+ });
+ document.querySelector('#modal [name=all]').onchange=e=>e.target.form.querySelectorAll('[type=checkbox]').forEach(el=>el.checked=e.target.checked)
+}
+function catalogBatch(){
+ openAdminDialog('Importar productos',`<p>Selecciona un archivo CSV o pega filas de Excel. Usa punto y coma o tabulaciones. Deja el precio vacío solo para software. Cada producto se guardará en borrador.</p>
+ <label class="field">Tipo${'<select name="kind"><option value="software">Software</option><option value="physical">Equipo o herramienta</option></select>'}</label>
+ <label class="field">Categoría<select name="category"><option value="">Sin categoría</option>${adminData.categories.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')}</select></label>
+ <input type="file" accept=".csv,.tsv,.txt" style="width:100%;min-width:0;max-width:100%" id="csvSource"><label class="field">Nombre; Precio USD; Descripción<textarea name="rows" required rows="6" placeholder="Guía técnica;25;Documentación de taller"></textarea></label><output id="batchSummary"></output>`,async d=>{
+ const seen=new Set(adminItems.map(p=>p.slug));
+ const items=d.rows.split(/\r?\n/).filter(l=>l.trim()).map((l,i)=>{
+ const [name,price='',description='',...rest]=l.split(l.includes('\t')?'\t':';').map(v=>v.trim());
+ const slug=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ if(rest.length||!slug||seen.has(slug)||(!price&&d.kind!=='software')||(price&&(!/^\d+([.,]\d{1,2})?$/.test(price)||Number(price.replace(',','.'))<=0)))throw catalogErrorMsg('Fila '+(i+1)+'. Verifica el nombre, el precio y posibles duplicados.');
+ seen.add(slug);return {slug,name,kind:d.kind,category_id:d.category||null,price:price?Number(price.replace(',','.')):null,description,currency:'USD',active:false}
+ });
+ if(!items.length||items.length>200)throw catalogErrorMsg('Ingresa entre 1 y 200 productos.');
+ if(!confirm('¿Crear '+items.length+' borradores? '+items.filter(x=>x.price==null).length+' quedarán sin precio.'))throw catalogErrorMsg('Importación cancelada.');
+ const r=await db.from('products').insert(items);if(r.error)throw r.error
+ });
+ const input=document.querySelector('#csvSource');
+ input.onchange=async()=>{if(input.files[0])input.form.elements.rows.value=await input.files[0].text()}
+}
+async function catalogAssets(pid){
+ if(!state.admin)return;
+ const m=document.querySelector('#modal'),p=adminItems.find(x=>x.id===pid);
+ m.innerHTML=`<h3>Archivos privados</h3><p>${esc(p.name)}</p><div id="assetList">Consultando archivos…</div><label class="field">Agregar archivos de hasta 1 GB cada uno<input type="file" multiple></label><progress style="width:100%" value="0" max="100"></progress><p role="status"></p><div class="row"><button class="btn">Subir archivos</button><button class="tab" onclick="this.closest('dialog').close()">Cerrar</button></div>`;
+ m.showModal();
+ const list=m.querySelector('#assetList'),info=m.querySelector('[role=status]'),input=m.querySelector('input'),bar=m.querySelector('progress'),btn=m.querySelector('.btn');
+ async function refresh(args={}){
+ const r=await db.rpc('catalog_files',{pid,...args});if(r.error)throw r.error;
+ list.innerHTML=r.data.map(a=>`<div style="overflow-wrap:anywhere;margin-bottom:12px"><b>${esc(a.title)}</b> · ${(a.size_bytes/1048576).toFixed(2)} MB <button class="tab" data-detach="${a.asset}">Desvincular</button></div>`).join('')||'<p>Sin archivos asociados.</p>'
+ }
+ list.onclick=async e=>{
+ if(btn.disabled||!e.target.dataset.detach||!confirm('¿Desvincular este archivo? Se conservará la copia privada.'))return;
+ try{await refresh({detach:e.target.dataset.detach})}catch{info.textContent='No se pudo desvincular el archivo.'}
+ };
+ try{await refresh()}catch{list.textContent='No se pudieron consultar los archivos.'}
+ m.oncancel=e=>{if(btn.disabled)e.preventDefault()};m.addEventListener('close',()=>m.oncancel=null,{once:true});
+ btn.onclick=async()=>{
+ const files=[...input.files];if(!files.length)return info.textContent='Selecciona uno o más archivos.';
+ btn.disabled=input.disabled=btn.nextElementSibling.disabled=true;
+ let n=0;
+ try{
+ for(const file of files){
+ if(!file.size||file.size>1073741824||file.name.length>200)throw catalogErrorMsg('Revisa el tamaño o nombre del archivo.');
+ const key=crypto.randomUUID();
+ async function call(action,args={}){
+ const token=(await db.auth.getSession()).data.session?.access_token;
+ const r=await fetch('/api/catalog-files',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({pid,key,action,...args})});
+ if(!r.ok)throw Error();return r.json()
+ }
+ const {id:upload}=await call('start'),tags=[],chunk=3145728;
+ try{
+ for(let i=0;i<file.size;i+=chunk){
+ const first=i%(chunk*2)!==0,stage=!first&&i+chunk<file.size;
+ info.textContent='Subiendo '+file.name+' · '+(n+1)+' de '+files.length;
+ const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file.slice(i,i+chunk))});
+ const part=await call(stage?'stage':'part',{upload,first,part:tags.length+1,data});
+ if(!stage)tags.push(part.tag);
+ bar.value=Math.min(100,100*(i+chunk)/file.size)
+ }
+ const result=await call('finish',{upload,tags});
+ if(result.bytes!==file.size)throw Error();
+ await refresh({path:result.path,bytes:result.bytes,filename:file.name});n++
+ }catch(err){await call('abort',{upload,part:tags.length+1}).catch(()=>{});throw err}
+ }
+ info.textContent='Archivos vinculados correctamente · '+n
+ }catch(err){info.textContent=(err.catalog||'La carga se interrumpió.')+' Archivos vinculados en este lote · '+n}
+ finally{input.value='';btn.disabled=input.disabled=btn.nextElementSibling.disabled=false}
+ }
+}
