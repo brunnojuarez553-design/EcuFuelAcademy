@@ -221,22 +221,23 @@ render();
   const cartKey = 'ecu-fuel-cart-v1';
   try { const saved=JSON.parse(localStorage.getItem(cartKey)||'[]'); if(Array.isArray(saved))state.cart=saved.filter(x=>typeof x==='string').slice(0,200); } catch {}
   const persist = () => { try {localStorage.setItem(cartKey,JSON.stringify(state.cart))} catch {} };
-  const price = (p,n=1) => esc(p.currency||'USD')+' '+numberVe(Number(p.price)*n);
+  const quoteOnly=p=>p.kind==='software'&&p.price==null;
+  const price = (p,n=1) => quoteOnly(p)?'Consultar precio': esc(p.currency||'USD')+' '+numberVe(Number(p.price)*n);
   const count = id => state.cart.filter(x=>x===id).length;
   const available = p => p.kind!=='physical'||p.stock==null||Number(p.stock)>0;
-  const canAdd = p => available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
+  const canAdd = p => !quoteOnly(p)&&available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
   const status = p => p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'Disponible':'Agotado';
   const picture = p => typeof p.image_url==='string' && /^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':icon(p.icon);
   const action = (label, name, id, extra='') => '<button type="button" class="'+(name==='add'?'btn':'btn secondary')+'" data-shop-action="'+name+'" data-shop-id="'+esc(id)+'" '+extra+'>'+label+'</button>';
   const products = () => state.items.filter(p=>p.type==='tienda');
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function card(p){
-    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+action('Ver detalles','detail',p.id)+action(icon('cart'),'add',p.id,(!canAdd(p)?'disabled ':'')+'aria-label="Agregar '+esc(p.name)+' al carrito"')+'</div></div></div></article>';
+    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+action('Ver detalles','detail',p.id)+(quoteOnly(p)?'':action(icon('cart'),'add',p.id,(!canAdd(p)?'disabled ':'')+'aria-label="Agregar '+esc(p.name)+' al carrito"'))+'</div></div></div></article>';
   }
   function filtered(){
     const list=products().filter(p=>(!filters.kind||p.kind===filters.kind)&&(!filters.category||p.cat===filters.category)&&(!filters.available||available(p))&&norm(p.name+' '+p.desc+' '+p.cat).includes(norm(filters.q)));
     if(filters.sort==='name')list.sort((a,b)=>a.name.localeCompare(b.name,'es'));
-    else list.sort((a,b)=>String(a.currency).localeCompare(String(b.currency))+(a.currency===b.currency?(filters.sort==='low'?a.price-b.price:b.price-a.price):0));
+    else list.sort((a,b)=>Number(quoteOnly(a))-Number(quoteOnly(b))||String(a.currency).localeCompare(String(b.currency))+(a.currency===b.currency?(filters.sort==='low'?a.price-b.price:b.price-a.price):0));
     return list;
   }
   const emptyStore = () => '<div class="shop-empty">'+icon('tool')+'<h3>'+ (products().length?'No encontramos productos con esos filtros':'Estamos preparando el catálogo')+'</h3><p>'+ (products().length?'Intenta con otra búsqueda o cambia los filtros.':'Los equipos y el software estarán disponibles cuando se publiquen. Mientras tanto, consulta con nuestro equipo.')+'</p>'+ (products().length?'<button class="btn secondary" data-shop-action="reset">Restablecer filtros</button>':'<a class="btn" href="'+whats+'" target="_blank" rel="noopener">Consultar por WhatsApp</a>')+'</div>';
@@ -257,7 +258,7 @@ render();
     const p=state.items.find(x=>x.id===id);if(!p)return;
     if(p.type!=='tienda')return previousDetail(id);
     const m=document.querySelector('#modal');m.classList.add('shop-modal');
-    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+action('Agregar al carrito','add',p.id,!canAdd(p)?'disabled':'')+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, quisiera consultar por '+p.name)+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
+    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+(quoteOnly(p)?'':action('Agregar al carrito','add',p.id,!canAdd(p)?'disabled':''))+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, me interesa comprar '+p.name+'. ¿Me pueden confirmar el precio y la disponibilidad?')+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
   };
   document.querySelector('#modal').addEventListener('close',()=>document.querySelector('#modal').classList.remove('shop-modal'));
   add=function(id){
