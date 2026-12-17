@@ -225,14 +225,14 @@ render();
   const price = (p,n=1) => quoteOnly(p)?'Consultar precio': esc(p.currency||'USD')+' '+numberVe(Number(p.price)*n);
   const count = id => state.cart.filter(x=>x===id).length;
   const available = p => p.kind!=='physical'||p.stock==null||Number(p.stock)>0;
-  const canAdd = p => !quoteOnly(p)&&available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
+  const canAdd = p => available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
   const status = p => p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'Disponible':'Agotado';
   const picture = p => typeof p.image_url==='string' && /^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':icon(p.icon);
   const action = (label, name, id, extra='') => '<button type="button" class="'+(name==='add'?'btn':'btn secondary')+'" data-shop-action="'+name+'" data-shop-id="'+esc(id)+'" '+extra+'>'+label+'</button>';
   const products = () => state.items.filter(p=>p.type==='tienda');
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function card(p){
-    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+action('Ver detalles','detail',p.id)+(quoteOnly(p)?'':action(icon('cart'),'add',p.id,(!canAdd(p)?'disabled ':'')+'aria-label="Agregar '+esc(p.name)+' al carrito"'))+'</div></div></div></article>';
+    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+action('Ver detalles','detail',p.id)+(action(icon('cart'),'add',p.id,(!canAdd(p)?'disabled ':'')+'aria-label="Agregar '+esc(p.name)+' al carrito"'))+'</div></div></div></article>';
   }
   function filtered(){
     const list=products().filter(p=>(!filters.kind||p.kind===filters.kind)&&(!filters.category||p.cat===filters.category)&&(!filters.available||available(p))&&norm(p.name+' '+p.desc+' '+p.cat).includes(norm(filters.q)));
@@ -258,7 +258,7 @@ render();
     const p=state.items.find(x=>x.id===id);if(!p)return;
     if(p.type!=='tienda')return previousDetail(id);
     const m=document.querySelector('#modal');m.classList.add('shop-modal');
-    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+(quoteOnly(p)?'':action('Agregar al carrito','add',p.id,!canAdd(p)?'disabled':''))+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, me interesa comprar '+p.name+'. ¿Me pueden confirmar el precio y la disponibilidad?')+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
+    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+(action(quoteOnly(p)?'Agregar para consultar':'Agregar al carrito','add',p.id,!canAdd(p)?'disabled':''))+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, me interesa comprar '+p.name+'. ¿Me pueden confirmar el precio y la disponibilidad?')+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
   };
   document.querySelector('#modal').addEventListener('close',()=>document.querySelector('#modal').classList.remove('shop-modal'));
   add=function(id){
@@ -274,12 +274,24 @@ render();
   }
   cart=function(){
     const rows=grouped();
-    return heading('Tienda','Mi carrito','Revisa tus artículos y coordina el pedido con nuestro equipo.')+section(rows.length?'<div class="shop-cart"><div class="shop-cart-list">'+rows.map(({id,p,qty})=>'<article class="shop-cart-item"><div class="shop-thumb">'+(p?picture(p):icon('tool'))+'</div><div class="shop-cart-name"><span class="tag">'+esc(p?.cat||'No disponible')+'</span><h3>'+esc(p?.name||'Producto no disponible')+'</h3><small>'+esc(p?status(p):'Quita este producto para continuar')+'</small></div><div class="shop-quantity"><button data-shop-action="minus" data-shop-id="'+esc(id)+'" aria-label="Reducir cantidad">−</button><b>'+qty+'</b><button data-shop-action="add" data-shop-id="'+esc(id)+'" aria-label="Aumentar cantidad" '+(!p||!canAdd(p)?'disabled':'')+'>+</button></div><div class="shop-cart-price">'+(p?price(p,qty):'—')+'<button data-shop-action="remove" data-shop-id="'+esc(id)+'">Quitar</button></div></article>').join('')+'</div><aside class="shop-summary"><div class="eyebrow">Resumen</div><h2>Tu selección</h2><p>'+state.cart.length+(state.cart.length===1?' artículo':' artículos')+'</p>'+(pendingPrice(rows)?'<p><strong>Total por confirmar</strong></p>':'')+totals(rows).map(([c,n])=>'<div class="shop-total"><span>Total '+esc(c)+'</span><strong>'+esc(c)+' '+numberVe(n)+'</strong></div>').join('')+(valid(rows)?'<a class="btn" href="'+esc(quoteLink(rows))+'" target="_blank" rel="noopener">Consultar el pedido por WhatsApp</a>':'<p class="shop-cart-warning">Revisa los productos no disponibles antes de continuar.</p>')+'<p class="shop-summary-note">Los importes son referenciales. No se realiza ningún cobro ni se registra un pedido hasta confirmar las condiciones con el equipo.</p>'+btn('Seguir explorando','#tienda',true)+'</aside></div>':'<div class="shop-empty">'+icon('cart')+'<h3>Tu carrito está vacío</h3><p>Agrega los productos que te interesan desde el catálogo.</p>'+btn('Explorar tienda','#tienda')+'</div>');
+    return heading('Tienda','Mi carrito','Revisa tus artículos y coordina el pedido con nuestro equipo.')+section(rows.length?'<div class="shop-cart"><div class="shop-cart-list">'+rows.map(({id,p,qty})=>'<article class="shop-cart-item"><div class="shop-thumb">'+(p?picture(p):icon('tool'))+'</div><div class="shop-cart-name"><span class="tag">'+esc(p?.cat||'No disponible')+'</span><h3>'+esc(p?.name||'Producto no disponible')+'</h3><small>'+esc(p?status(p):'Quita este producto para continuar')+'</small></div><div class="shop-quantity"><button data-shop-action="minus" data-shop-id="'+esc(id)+'" aria-label="Reducir cantidad">−</button><b>'+qty+'</b><button data-shop-action="add" data-shop-id="'+esc(id)+'" aria-label="Aumentar cantidad" '+(!p||!canAdd(p)?'disabled':'')+'>+</button></div><div class="shop-cart-price">'+(p?price(p,qty):'—')+'<button data-shop-action="remove" data-shop-id="'+esc(id)+'">Quitar</button></div></article>').join('')+'</div><aside class="shop-summary"><div class="eyebrow">Resumen</div><h2>Tu selección</h2><p>'+state.cart.length+(state.cart.length===1?' artículo':' artículos')+'</p>'+(pendingPrice(rows)?'<p><strong>Total por confirmar</strong></p>':'')+totals(rows).map(([c,n])=>'<div class="shop-total"><span>Total '+esc(c)+'</span><strong>'+esc(c)+' '+numberVe(n)+'</strong></div>').join('')+(valid(rows)?(user?'<button class="btn" data-shop-action="ask">Solicitar cotización</button><p role="status" id="ask-result">Te responderemos en Mi cuenta · Mis compras.</p>':'<a href="#cuenta" class="btn">Ingresa para solicitar una cotización</a>')+'<a class="btn secondary" style="margin-top:12px" href="'+esc(quoteLink(rows))+'" target="_blank" rel="noopener">Consultar el pedido por WhatsApp</a>':'<p class="shop-cart-warning">Revisa los productos no disponibles antes de continuar.</p>')+'<p class="shop-summary-note">Los importes son referenciales. No se realiza ningún cobro ni se registra un pedido hasta confirmar las condiciones con el equipo.</p>'+btn('Seguir explorando','#tienda',true)+'</aside></div>':'<div class="shop-empty">'+icon('cart')+'<h3>Tu carrito está vacío</h3><p>Agrega los productos que te interesan desde el catálogo.</p>'+btn('Explorar tienda','#tienda')+'</div>');
   };
   removeCart=function(i){state.cart.splice(i,1);persist();render()};
   document.addEventListener('input',e=>{if(e.target.id==='shop-query'){filters.q=e.target.value;updateResults()}});
   document.addEventListener('change',e=>{const key={'shop-category':'category','shop-sort':'sort','shop-available':'available'}[e.target.id];if(key){filters[key]=key==='available'?e.target.checked:e.target.value;updateResults()}});
   document.addEventListener('click',e=>{const b=e.target.closest('[data-shop-action]');if(!b)return;const name=b.dataset.shopAction,id=b.dataset.shopId;
+    if(name==='ask'){
+      if(b.disabled||!user)return;
+      const rows=grouped(), result=document.getElementById('ask-result');
+      if(!result||!valid(rows))return;
+      b.disabled=true;result.textContent='Enviando consulta…';
+      db.from('shop_inquiries').insert({items:rows.map(({id,qty})=>({id,qty}))}).select('id').single().then(({data,error})=>{
+        if(error)throw error;
+        b.textContent='Consulta enviada';
+        result.innerHTML='Consulta #'+esc(data.id.slice(0,8))+' registrada. <button class="btn secondary" onclick="accountTab=&#39;compras&#39;;location.hash=&#39;cuenta&#39;">Ver mis consultas</button>';
+      }).catch(err=>{b.disabled=false;result.textContent=err.message==='Wait 30 seconds'?'Espera 30 segundos antes de enviar otra consulta.':'No se pudo confirmar el envío. Revisa Mis compras y la disponibilidad de los productos.'});
+      return
+    }
     if(name==='detail')detail(id);else if(name==='add'){add(id);if(location.hash==='#carrito')render()}else if(name==='minus'){const i=state.cart.indexOf(id);if(i>=0)removeCart(i)}else if(name==='remove'){state.cart=state.cart.filter(x=>x!==id);persist();render()}else if(name==='kind'){filters.kind=id;filters.category='';render()}else if(name==='reset'){Object.assign(filters,{kind:'',category:'',q:'',sort:'name',available:false});render()}
   });
   render();
@@ -471,7 +483,7 @@ render();
   '<h2>Capacitación en línea</h2><p>Cuando te inscribas, aquí encontrarás tus clases y materiales de apoyo.</p><div class="row">'+btn('Explorar academia','#academia',true)+'</div>'}</article></div>`;
  }
  function purchases(){
-  return '<h2>Mis compras</h2>'+(state.orders.length?'<div class="my-grid">'+state.orders.map(o=>`<article class="my-card"><small>Pedido #${esc(o.id.slice(0,8).toUpperCase())} · ${myDate(o.created_at)}</small><b>${esc(statuses[o.status]||'Pendiente')}</b><div>${(o.items||[]).map(esc).join('<br>')}</div><strong>Total · ${esc(o.currency||'USD')} ${numberVe(o.total)}</strong></article>`).join('')+'</div>':empty('Todavía no tienes pedidos.')+btn('Explorar tienda','#tienda'));
+  return inquiryPanel(false)+'<h2>Mis compras</h2>'+(state.orders.length?'<div class="my-grid">'+state.orders.map(o=>`<article class="my-card"><small>Pedido #${esc(o.id.slice(0,8).toUpperCase())} · ${myDate(o.created_at)}</small><b>${esc(statuses[o.status]||'Pendiente')}</b><div>${(o.items||[]).map(esc).join('<br>')}</div><strong>Total · ${esc(o.currency||'USD')} ${numberVe(o.total)}</strong></article>`).join('')+'</div>':empty('Todavía no tienes pedidos.')+btn('Explorar tienda','#tienda'));
  }
  function downloads(){
   const sent=deliveryRows();
@@ -1176,3 +1188,44 @@ document.addEventListener('submit',async e=>{
  }
  }catch{out.textContent='No se pudo completar el cambio. Vuelve a iniciar sesión e intenta de nuevo.'}finally{b.disabled=false}
 })
+
+function inquiryPanel(admin){
+ queueMicrotask(()=>loadInquiries(admin));
+ return '<section style="margin-bottom:32px"><h3>Consultas de la tienda</h3><div id="shop-inquiries" aria-live="polite">Cargando consultas…</div></section>';
+}
+async function loadInquiries(admin,page=0){
+ const box=document.getElementById('shop-inquiries'),owner=user?.id;
+ if(!owner||!box||(admin&&!state.admin))return;
+ box.textContent='Cargando consultas…';
+ try{
+  let q=db.from('shop_inquiries').select('id,user_id,items,status,response,created_at,updated_at');
+  if(!admin)q=q.eq('user_id',owner);
+  const {data,error}=await q.order('created_at',{ascending:false}).range(page*10,page*10+10);
+  if(!box.isConnected||owner!==user?.id)return;
+  if(error)throw error;
+  box.innerHTML='<div class="my-grid">'+data.slice(0,10).map(r=>`
+   <article class="my-card" style="min-width:0;overflow-wrap:anywhere">
+   <small>#${esc(r.id.slice(0,8))} · ${new Date(r.created_at).toLocaleString('es-VE',{timeZone:'America/Caracas'})}</small>
+   ${admin?'<strong>'+esc(profileName(r.user_id))+'</strong>':''}
+   <b>${esc(r.status)}</b>
+   <div>${r.items.map(i=>esc(i.qty+' × '+i.name+' · '+(i.price==null?'Por cotizar':i.currency+' '+numberVe(i.price*i.qty)))).join('<br>')}</div>
+   ${admin?`<form><label class="field">Estado<select name="stage">${['Recibida','En revisión','Respondida','Cerrada'].map(v=>'<option '+(r.status===v?'selected':'')+'>'+v+'</option>').join('')}</select></label>
+   <label class="field">Respuesta visible para el cliente<textarea name="reply" rows="4" maxlength="1500" style="width:100%;min-width:0">${esc(r.response||'')}</textarea></label>
+   <button class="btn">Guardar respuesta</button><small role="status"></small></form>`:'<p style="white-space:pre-wrap">'+esc(r.response||'Tu consulta está registrada.')+'</p>'}
+   </article>`).join('')+'</div>'+(data.length?'':empty('Todavía no hay consultas.'))+
+   (page?'<button class="btn secondary" data-step="-1">Anterior</button>':'')+(data.length>10?'<button class="btn secondary" data-step="1">Siguiente</button>':'')+'<button class="btn secondary" data-step="0">Actualizar</button>';
+  box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>loadInquiries(admin,page+Number(b.dataset.step)));
+  box.querySelectorAll('form').forEach((form,i)=>form.onsubmit=async e=>{
+   e.preventDefault();
+   const r=data[i],status=form.elements.stage.value,response=form.elements.reply.value.trim(),msg=form.querySelector('small'),button=form.querySelector('button');
+   if(status==='Respondida'&&!response){msg.textContent='Escribe una respuesta.';return}
+   button.disabled=true;
+   try{
+    const {data:row,error}=await db.from('shop_inquiries').update({status,response}).eq('id',r.id).eq('updated_at',r.updated_at).select('updated_at').single();
+    if(error)throw error;
+    r.updated_at=row.updated_at;form.parentElement.querySelector('b').textContent=status;msg.textContent='Guardado en la cuenta del cliente.';
+   }catch{msg.textContent='No se pudo guardar. Copia tu respuesta y actualiza para revisar cambios.'}
+   finally{button.disabled=false}
+  });
+ }catch{box.textContent='No se pudieron cargar tus consultas. Vuelve a abrir esta sección.'}
+}
