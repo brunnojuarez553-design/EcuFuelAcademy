@@ -327,3 +327,79 @@ body[data-page=cuenta] .client-hub .my-focus .eyebrow{color:#ff944e}
 .draft-preview{max-height:190px;overflow:auto;background:#eef3f8;color:#142537;border-radius:12px;font-size:14px}
 .draft-preview div{padding:10px 14px;border-bottom:1px solid #dae1e9;overflow-wrap:anywhere}
 @media(max-width:800px){.ecu-settings,.ecu-settings .formgrid,[data-pricing] .formgrid{grid-template-columns:minmax(0,1fr)}.ecu-settings form,[data-pricing] form{padding:16px}.client-hub .my-head .row{flex-wrap:wrap}.client-hub .my-head{overflow-wrap:anywhere}}
+
+/* Catálogos de tienda y calibración */
+body #shop-results.shop-grid:has(.shop-product),
+body #ecu-library .ef-results,
+body #vehicle-solutions .shop-kinds,
+body[data-page] #stock-catalog .stock-grid,
+body #stock-catalog [data-stock-results]:has(>.stock-variant){
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:16px;align-items:stretch
+}
+body #stock-catalog [data-stock-results]>h3{grid-column:1/-1}
+body #shop-results .shop-product,body #ecu-library article,body #stock-catalog :is(.stock-tile,.stock-variant),body #vehicle-solutions .shop-kind{
+ min-width:0;overflow-wrap:anywhere;background:#fff;border:1px solid #d8e0e8;border-radius:14px;box-shadow:0 3px 9px #10223808,0 1px 2px #10223805;margin:0;
+}
+#shop-results .shop-product{display:flex;flex-direction:column;overflow:hidden}
+#shop-results .shop-product-media{aspect-ratio:1.85;height:auto;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#fff,#e9eff5);flex:none}
+#shop-results .shop-product-media img{display:block;object-fit:contain;width:100%;height:100%;min-width:0}
+#shop-results .shop-stock{inset:auto auto 7px 7px;font-size:10px;padding:3px 7px;line-height:1.3;max-width:calc(100% - 14px);box-shadow:0 1px 4px #08182a14}
+#shop-results .shop-product .card-body{display:flex;flex-direction:column;align-items:stretch;flex:1;padding:15px;gap:6px}
+#shop-results .shop-product .tag{font-size:10px;letter-spacing:.07em;line-height:1.35;color:#a44008;align-self:flex-start;margin:0}
+#shop-results .shop-product h3{font-size:18px;line-height:1.22;letter-spacing:-.02em;margin:0}
+#shop-results .shop-desc{font-size:13px;line-height:1.45;-webkit-line-clamp:2;margin:0}
+#shop-results .shop-card-end{padding-top:6px;margin-top:auto}
+#shop-results .shop-card-end .price{font-size:16px;line-height:1.25;font-weight:750;color:#142a40;margin:0 0 10px}
+#shop-results .shop-product-actions{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+#shop-results .shop-product-actions:has([disabled]){grid-template-columns:1fr}
+#shop-results .shop-product-actions [disabled]{display:none}
+#shop-results .shop-product-actions .btn{min-width:0;min-height:44px;padding:6px;font-size:14px;line-height:1.2;border-radius:9px}
+#shop-results .shop-product-actions .secondary{background:#12263a;color:#fff;border:0}
+body #vehicle-solutions .shop-kind{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;padding:12px;gap:10px;min-height:62px;text-align:left;font-size:15px;line-height:1.25}
+body #vehicle-solutions .shop-kind-icon{width:34px;height:34px}
+body #vehicle-solutions .shop-kind:after{content:'›';margin-left:auto;color:#bb4d11;font-size:20px}
+body #stock-catalog .stock-tile{padding:15px;gap:4px;justify-content:center}
+body #stock-catalog .stock-tile:has(img){align-items:center;text-align:center}
+body #stock-catalog .stock-tile img{height:48px;margin:0 0 6px}
+body #stock-catalog .stock-tile strong{font-size:16px}
+body #stock-catalog .stock-tile span{font-size:13px}
+body #stock-catalog .stock-variant .card-body{padding:14px;gap:6px}
+body #stock-catalog .stock-variant h4{font-size:16px;line-height:1.25;margin:0}
+body #stock-catalog .stock-variant p{margin:0;font-size:13px;line-height:1.4}
+body #stock-catalog .stock-refs{gap:4px;margin:4px 0 0}
+body #stock-catalog .stock-refs li{font:12px/1.4 monospace;padding:4px 6px}
+body #ecu-library .ef-results article{padding:15px;gap:6px;align-content:start;line-height:1.3;color:#13293c;position:relative}
+body #ecu-library article small{font-size:11px;font-weight:700;color:#a64207}
+body #ecu-library article strong{font-size:16px;letter-spacing:-.015em}
+body #ecu-library article span{font:13px/1.4 monospace;color:#344e67}
+body #ecu-library article span:last-child{line-height:1.35;font-family:inherit;font-size:12px;color:#53677a;border-top:1px solid #e7edf3;padding-top:6px}
+@media(hover:hover){
+ body #shop-results .shop-product:hover,body #vehicle-solutions .shop-kind:hover,body #stock-catalog .stock-tile:hover{border-color:#ef843d;box-shadow:0 6px 16px #14263a14}
+ #shop-results .shop-product-actions .secondary:hover{background:#f87c2c;color:#101c2b}
+}
+@media(max-width:1060px){
+ body #shop-results.shop-grid:has(.shop-product),body #ecu-library .ef-results,body #vehicle-solutions .shop-kinds,body[data-page] #stock-catalog .stock-grid,body #stock-catalog [data-stock-results]:has(>.stock-variant){grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px}
+}
+@media(max-width:740px){
+ body #shop-results.shop-grid:has(.shop-product),body #ecu-library .ef-results,body #vehicle-solutions .shop-kinds,body[data-page] #stock-catalog .stock-grid,body #stock-catalog [data-stock-results]:has(>.stock-variant){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+ body #ecu-library .ef-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body #ecu-library .ef-controls :is(input,select:last-child){grid-column:1/-1}
+ body #ecu-library .ef-controls select{padding:10px 6px;min-height:44px}
+ #shop-results .shop-product-media{aspect-ratio:1.55}
+ #shop-results .shop-product .card-body,body #stock-catalog .stock-variant .card-body,body #stock-catalog .stock-tile,body #ecu-library .ef-results article{padding:11px;gap:5px}
+ #shop-results .shop-product h3,body #ecu-library article strong,body #stock-catalog .stock-variant h4{font-size:15px}
+ #shop-results .shop-desc{display:none}
+ #shop-results .shop-card-end .price{font-size:14px;margin-bottom:8px}
+ #shop-results .shop-product-actions .btn{font-size:13px;padding:5px 2px}
+ #shop-results .shop-stock{font-size:10px;bottom:4px;left:4px;padding:2px 5px}
+ body #vehicle-solutions .shop-kind{padding:9px;gap:7px;min-height:54px;font-size:13px}
+ body #vehicle-solutions .shop-kind-icon{width:28px;height:28px}
+ body #vehicle-solutions .shop-kind:after{display:none}
+ body #stock-catalog .stock-tile img{height:38px}
+ body #stock-catalog .stock-variant p,body #stock-catalog .stock-tile span{font-size:12px}
+}
+@media(max-width:359px){
+ body #shop-results.shop-grid:has(.shop-product),body #ecu-library .ef-results,body #vehicle-solutions .shop-kinds,body[data-page] #stock-catalog .stock-grid,body #stock-catalog [data-stock-results]:has(>.stock-variant){gap:6px}
+ #shop-results .shop-product .card-body,body #ecu-library .ef-results article{padding:8px}
+ body #vehicle-solutions .shop-kind-icon{display:none}
+}
