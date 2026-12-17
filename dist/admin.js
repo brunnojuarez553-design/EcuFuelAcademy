@@ -3,7 +3,7 @@ let adminLoadedFor=null, adminLoading=false, adminLoadError='', courseFocus=null
 const kinds={physical:'Equipo o herramienta',software:'Software',calibration:'Archivo de calibración',course:'Curso'};
 const categoryKinds={equipment:'Equipos',tool:'Herramientas',software:'Software',calibration:'Calibraciones',course:'Cursos'};
 adminTab='resumen';
-const adminTabs=[['resumen','Resumen'],['catalogo','Productos'],['categorias','Categorías'],['cursos','Academia'],['clientes','Clientes'],['inscripciones','Inscripciones'],['pedidos','Pedidos'],['solicitudes','Solicitudes técnicas'],['stock','Archivos Stock']];
+const adminTabs=[['resumen','Resumen'],['catalogo','Productos'],['categorias','Categorías'],['cursos','Academia'],['clientes','Clientes'],['inscripciones','Inscripciones'],['pedidos','Pedidos'],['solicitudes','Solicitudes técnicas'],['stock','Archivos Stock'],['actividad','Actividad']];
 function selectAdmin(name,label,options,value='',placeholder='Seleccionar'){
  return '<label class="field">'+esc(label)+'<select name="'+name+'" required><option value="">'+esc(placeholder)+'</option>'+options.map(([v,t])=>'<option value="'+esc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>';
 }
@@ -78,7 +78,24 @@ function adminOverview(){
  <small>Solo pedidos con estado «Pagado». Las cotizaciones no se incluyen.</small>
  <p>Descargas de entregas por clientes · ${adminData.downloadCount??"—"}</p><small>Desde la activación del registro. Incluye repeticiones.</small><button class="btn" onclick="setAdmin('pedidos')">Ver pedidos</button></div></div>`;
 }
+async function loadActivity(page=0){
+ const box=document.getElementById('activity-feed');
+ if(!box||!state.admin)return;
+ const token=box.dataset.token=String(Number(box.dataset.token||0)+1);
+ box.innerHTML='<p>Cargando actividad…</p>';
+ try{
+ const {data,error}=await db.from('admin_activity').select('id,created_at,actor,entity,operation,target').order('id',{ascending:false}).range(page*20,page*20+20);
+ if(!box.isConnected||!state.admin||box.dataset.token!==token)return;
+ if(error)throw error;
+ const names={products:'Producto',categories:'Categoría',technical_requests:'Solicitud',courses:'Curso',course_modules:'Módulo',lessons:'Clase',academy_resources:'Material',enrollments:'Inscripción',stock_price_drafts:'Precio stock'};
+ const actions={INSERT:'Creación',UPDATE:'Actualización',DELETE:'Eliminación'};
+ const date=new Intl.DateTimeFormat('es-VE',{dateStyle:'short',timeStyle:'short',timeZone:'America/Caracas'});
+ box.innerHTML=adminTable(['Fecha','Administrador','Acción','Sección','Referencia'],data.slice(0,20).map(r=>[esc(date.format(new Date(r.created_at))),esc(profileName(r.actor)),esc(actions[r.operation]),esc(names[r.entity]||r.entity),'<span style="overflow-wrap:anywhere">'+esc(r.target||'—')+'</span>']),'Todavía no se han registrado cambios.')+
+ (page?'<button class="btn" onclick="loadActivity('+(page-1)+')">Anterior</button>':'')+(data.length>20?'<button class="btn" onclick="loadActivity('+(page+1)+')">Siguiente</button>':'');
+ }catch{if(box.dataset.token===token)box.textContent='No se pudo cargar el historial. Pulsa Actualizar para intentar de nuevo.'}
+}
 function adminSection(){
+ if(adminTab==='actividad'){queueMicrotask(()=>loadActivity());return '<div id="activity-feed" aria-live="polite"></div>'}
  if(adminTab==='resumen')return adminOverview();
  if(adminTab==='stock')return '<div data-pricing></div>'+stockLookupForm();
  if(adminTab==='categorias')return adminTable(['Nombre','Tipo','Estado','Acción'],matchesAdmin(adminData.categories,['name','slug','kind']).map(c=>[esc(c.name),esc(categoryKinds[c.kind]),adminStatus(c.active),adminEdit('category',c.id)]),'Todavía no hay categorías.');
@@ -97,7 +114,7 @@ function admin(){
  const h=heading('Administración','Panel administrativo','Administra el catálogo, la academia, los clientes y las operaciones.');
  if(authBusy)return h+section(empty('Verificando permisos…'));
  if(!state.admin)return h+section(empty('Esta área requiere permisos administrativos.')+btn('Mi cuenta','#cuenta'));
- const titles={resumen:['Resumen general','Datos acumulados de los registros cargados.','<button class="btn" onclick="loadAdmin(true)">Actualizar</button>'],stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.','<div class="row"><button class="btn" onclick="academyStart()">Crear curso</button>'+adminNew('course','Vincular producto')+'</div>'],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
+ const titles={actividad:['Actividad administrativa','Cambios registrados desde la activación del historial. Hora de Venezuela.','<button class="btn" onclick="loadActivity()">Actualizar</button>'],resumen:['Resumen general','Datos acumulados de los registros cargados.','<button class="btn" onclick="loadAdmin(true)">Actualizar</button>'],stock:['Archivos Stock','Localiza el original por referencia de ECU.',''],catalogo:['Productos','Administra precios, existencias y publicaciones.',adminNew('product','Nuevo producto')],categorias:['Categorías','Organiza el catálogo comercial.',adminNew('category','Nueva categoría')],cursos:['Academia','Administra los cursos y sus contenidos.','<div class="row"><button class="btn" onclick="academyStart()">Crear curso</button>'+adminNew('course','Vincular producto')+'</div>'],clientes:['Clientes','Consulta los perfiles registrados.',''],inscripciones:['Inscripciones','Habilita y revoca accesos a cursos.',adminNew('enrollment','Nueva inscripción')],pedidos:['Pedidos','Consulta compras y estados.',''],solicitudes:['Solicitudes técnicas','Administra las cotizaciones y los estados de las solicitudes.','']};
  const meta=titles[adminTab]||titles.catalogo;
  return h+section(tabs(adminTabs,adminTab,'setAdmin')+(adminLoading?empty('Cargando información…'):adminLoadError?notice(esc(adminLoadError))+'<button class="btn" onclick="loadAdmin(true)">Intentar de nuevo</button>':adminToolbar(...meta)+( ['catalogo','categorias','clientes','inscripciones'].includes(adminTab)?'<div class="filters"><input class="search" aria-label="Buscar registros" placeholder="Buscar registros…" value="'+esc(adminSearch)+'" oninput="setAdminSearch(this.value)"></div>':'')+'<div id="admin-results">'+adminSection()+'</div>'));
 }
