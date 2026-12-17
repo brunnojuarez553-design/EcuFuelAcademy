@@ -97,7 +97,7 @@ async function loadActivity(page=0){
 function adminSection(){
  if(adminTab==='actividad'){queueMicrotask(()=>loadActivity());return '<div id="activity-feed" aria-live="polite"></div>'}
  if(adminTab==='resumen')return adminOverview();
- if(adminTab==='stock')return '<div data-pricing></div>'+stockLookupForm();
+ if(adminTab==='stock')return '<div data-pricing></div>'+stockLookupForm()+intakePanel();
  if(adminTab==='categorias')return adminTable(['Nombre','Tipo','Estado','Acción'],matchesAdmin(adminData.categories,['name','slug','kind']).map(c=>[esc(c.name),esc(categoryKinds[c.kind]),adminStatus(c.active),adminEdit('category',c.id)]),'Todavía no hay categorías.');
  if(adminTab==='clientes')return adminTable(['Nombre','Teléfono','Fecha de registro'],matchesAdmin(adminData.profiles,['full_name','phone','id']).map(p=>[esc(p.full_name||'Sin nombre'),esc(p.phone||'—'),esc(new Date(p.created_at).toLocaleDateString('es-VE'))]),'Todavía no hay clientes registrados.');
  if(adminTab==='inscripciones')return adminTable(['Alumno','Curso','Estado','Acción'],adminData.enrollments.filter(e=>[profileName(e.user_id),courseName(e.course_id),e.status].some(v=>v.toLowerCase().includes(adminSearch))).map(e=>[esc(profileName(e.user_id)),esc(courseName(e.course_id)),adminStatus(e.status==='active','Activa','Acceso retirado'),'<button class="tab" onclick="toggleEnrollment(\''+e.user_id+'\',\''+e.course_id+'\')">'+(e.status==='active'?'Retirar acceso':'Restablecer acceso')+'</button>']),'Todavía no hay inscripciones.');
@@ -625,4 +625,32 @@ function academyPreview(){
  view.innerHTML=adminStatus(l.published,'Publicada','Borrador')+'<h3>'+esc(l.title)+'</h3><p style="white-space:pre-wrap">'+esc(l.description||'Sin descripción')+'</p><div data-media></div>';
  lessonMedia(view.querySelector('[data-media]'),l.id)
  };select.onchange()
+}
+
+function intakePanel(){
+ return `<details class="card" style="margin-top:24px;padding:20px;min-width:0" ontoggle="if(this.open)loadIntake(this)">
+ <summary style="cursor:pointer"><strong>Referencias de Drive · Pendientes de validación</strong></summary>
+ <p>Los códigos provienen de nombres de carpetas. Verifica el archivo, la ECU y el servicio antes de publicar. Una coincidencia en stock no confirma que los archivos sean idénticos.</p>
+ <div data-intake>Consultando referencias…</div></details>`;
+}
+async function loadIntake(panel){
+ const box=panel.querySelector('[data-intake]');
+ if(!state.admin||box.dataset.loaded)return;
+ try{
+ const {data,error}=await db.from('calibration_intake').select('reference,brand,model,source,existing').order('reference');
+ if(error)throw error;
+ if(!panel.isConnected||!state.admin)return;
+ box.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:12px"><label class="field">Marca<select><option value="">Todas</option></select></label><label class="field">Modelo<select></select></label><label class="field">Referencia<input type="search" placeholder="Ej. FAJ32"></label></div><p aria-live="polite"></p><div style="overflow:auto"></div>';
+ const [brand,model]=box.querySelectorAll('select'),search=box.querySelector('input');
+ const options=(rows,key)=>[...new Set(rows.map(r=>r[key]||'Por identificar'))].sort().map(v=>'<option>'+esc(v)+'</option>').join('');
+ brand.innerHTML+=options(data,'brand');
+ function show(reset){
+  let rows=data.filter(r=>!brand.value||(r.brand||'Por identificar')===brand.value);
+  if(reset)model.innerHTML='<option value="">Todos</option>'+options(rows,'model');
+  rows=rows.filter(r=>(!model.value||(r.model||'Por identificar')===model.value)&&r.reference.replace('-','').includes(search.value.trim().toUpperCase().replace('-','')));
+  box.querySelector('p').textContent=rows.length+' de '+data.length+' referencias';
+  box.lastElementChild.innerHTML=adminTable(['Código','Marca','Modelo sugerido','En stock','Fuente'],rows.map(r=>[esc(r.reference),esc(r.brand||'—'),esc(r.model||'Por identificar'),esc(r.existing?(r.existing!==r.model?'Revisar · ':'')+r.existing:'Sin coincidencia'),r.source?.startsWith('https://')?'<a target="_blank" rel="noopener noreferrer" href="'+esc(r.source)+'">Consultar</a>':r.existing?'Catálogo interno':'Pendiente']),'Sin coincidencias.');
+ }
+ brand.onchange=()=>show(true);model.onchange=search.oninput=()=>show(false);show(true);box.dataset.loaded='1';
+ }catch{box.textContent='No se pudo cargar la lista. Cierra y abre esta sección para reintentar.'}
 }
