@@ -1,3 +1,4 @@
+import { extractOriginal } from './admin-stock-download.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -39,6 +40,18 @@ export default async function handler(req,res){
  const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error}=await db.rpc('efa_downloads',{asset:id});
  const file=data?.[0];
+ if(!error && file?.file_id===id && file.storage_path==='stock-ref/'+id){
+  const result=await db.rpc('efa_stock_entry',{asset:id});
+  if(result.error||result.data?.length!==1)return res.status(403).end();
+  try{
+   const bytes=await extractOriginal(result.data[0]);
+   if(bytes.length!==Number(file.bytes))return res.status(502).end();
+   res.setHeader('Content-Type','application/octet-stream');
+   res.setHeader('X-Content-Type-Options','nosniff');
+   res.setHeader('Content-Disposition','attachment; filename="'+file.filename.replace(/[^a-zA-Z0-9._ -]/g,'_')+'"');
+   return res.status(200).send(bytes);
+  }catch{return res.status(502).end()}
+ }
  if(error||!file||file.file_id!==id||! /^(software|catalog)\/[\w-]+\/[\w.-]+$/.test(file.storage_path)||file.storage_path.includes('..'))return res.status(403).end();
  const r=await object('GET',file.storage_path);
  if(!r.ok||Number(r.headers.get('content-length'))!==Number(file.bytes)){await r.body?.cancel();return res.status(502).end()}
