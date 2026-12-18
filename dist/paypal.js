@@ -10,7 +10,7 @@ async function setup(root){
  const el=document.createElement('details');el.className='ecu-work';el.style.marginBlock='16px';el.dataset.pp='config';
  el.innerHTML=`<summary style="cursor:pointer;font-weight:700">PayPal Business · <span>Verificando conexión…</span></summary>
  <p>Solo para software con precio en USD. La entrega se coordina con el equipo. Las pruebas no generan pedidos reales.</p>
- <p>En PayPal Developer, crea una aplicación y registra este webhook para CHECKOUT.ORDER.APPROVED y PAYMENT.CAPTURE.COMPLETED.</p>
+ <p>En PayPal Developer, crea una aplicación y registra este webhook para CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.REFUNDED y PAYMENT.CAPTURE.REVERSED.</p>
  <code style="overflow-wrap:anywhere">https://ecufuelacademy.com/api/paypal?action=webhook</code>
  <form hidden autocomplete="off"><label class="field">Entorno<select name="mode"><option value="sandbox">Pruebas (Sandbox)</option><option value="live">Producción</option></select></label>
  <label class="field">ID de cliente (Client ID)<input name="client" required></label>
