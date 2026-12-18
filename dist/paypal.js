@@ -32,26 +32,39 @@ async function setup(root){
 }
 async function deliver(box){
  const owner=user?.id;
+ box.textContent='Verificando tus compras…';
  const {data,error}=await db.rpc('efa_downloads');
  if(!box.isConnected||owner!==user?.id)return;
  box.textContent=error?'No pudimos verificar tus compras.':data.length?'':'Aún no tienes archivos digitales disponibles.';
+ if(error||!data?.length){
+  const retry=document.createElement('button');retry.className='btn';retry.textContent=error?'Reintentar':'Actualizar compras';
+  retry.onclick=()=>{if(owner===user?.id)deliver(box)};
+  box.append(retry);return;
+ }
  for(const file of data||[]){
  const row=document.createElement('article');row.className='my-card';
  const title=document.createElement('h3');title.textContent=file.product;
  const btn=document.createElement('button');btn.className='btn';btn.style.cssText='max-width:100%;overflow-wrap:anywhere;white-space:normal';
- const label='Descargar '+file.filename;btn.textContent=label;
+ row.style.minWidth='0';title.style.overflowWrap='anywhere';
+ const info=document.createElement('p');info.style.overflowWrap='anywhere';
+ const size=Number(file.bytes);
+ info.textContent=file.filename+' · '+new Intl.NumberFormat('es-VE',{maximumFractionDigits:2}).format(size>=1048576?size/1048576:size/1024)+(size>=1048576?' MB':' KB');
+ const feedback=document.createElement('small');feedback.setAttribute('role','status');feedback.style.display='block';
+ const label='Descargar archivo';btn.textContent=label;btn.setAttribute('aria-label','Descargar '+file.filename);
  btn.onclick=async()=>{
- btn.disabled=true;btn.textContent='Preparando descarga…';
+ if(owner!==user?.id)return;feedback.textContent='';btn.disabled=true;btn.textContent='Preparando descarga…';
  try{
  const session=(await db.auth.getSession()).data.session;
  const r=await fetch('/api/purchase-file',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({asset:file.file_id})});
+ if(r.status===403||r.status===401){feedback.textContent="No pudimos confirmar el acceso. Revisa tu sesión y el estado del pago.";return}
  if(!r.ok)throw Error();
  const blob=await r.blob();if(blob.size!==Number(file.bytes))throw Error();
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
- }catch{toast('No pudimos descargar el archivo. Verifica tu pago e inténtalo de nuevo.')}
+ if(owner!==user?.id||!box.isConnected)return;
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.filename;document.body.append(a);a.click();a.remove();feedback.textContent="Descarga iniciada. Revisa las descargas de tu navegador.";setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ }catch{feedback.textContent='No se pudo descargar el archivo. Inténtalo de nuevo o contacta a soporte.'}
  finally{btn.disabled=false;btn.textContent=label}
  };
- row.append(title,btn);box.append(row);
+ row.append(title,info,btn,feedback);box.append(row);
  }
 }
 async function tickets(buttons){
