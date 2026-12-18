@@ -455,7 +455,7 @@ function editMedia(id){
  prepare.disabled=true;
  const result=await db.rpc('efa_stock_prepare',{batch:items});
  alert(result.error?'No se pudo confirmar el lote. Revisa los productos antes de reintentar.':result.data+' productos preparados sin publicar.');
- draftPrices();
+ if(host.isConnected&&user?.id===id)await pricing(host,id);
  };
  function filter(e){
  const group=rows.filter(a=>!brand.value||a[0]===brand.value);
