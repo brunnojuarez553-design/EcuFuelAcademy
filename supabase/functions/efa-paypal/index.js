@@ -54,8 +54,8 @@ async function handler(req,res){
  if(action==='create'){
  check(c.mode==='sandbox'||env.PAYPAL_LIVE_ENABLED==='true');
  check(Array.isArray(b.ids)&&b.ids.length&&b.ids.length<=50&&b.ids.every(i=>typeof i==='string')&&Number.isFinite(b.total)&&b.total>0);
- const id=randomUUID(),v=await rpc('create',{id,buyer:user.id,ids:b.ids,total:b.total,mode:c.mode,merchant:c.merchant});
- const o=await pay(base.slice(0,-1),{intent:'CAPTURE',purchase_units:[{custom_id:id,invoice_id:id,description:'ECU Fuel Academy · Software',amount:{currency_code:'USD',value:Number(v.total).toFixed(2)}}],payment_source:{paypal:{experience_context:{shipping_preference:'NO_SHIPPING',user_action:'PAY_NOW',return_url:site+'/?pp=ok',cancel_url:site+'/?pp=cancel'}}}},id);
+ const id=randomUUID(),v=await rpc('create',{id,buyer:user.id,ticket:b.ticket||null,ids:b.ids,total:b.total,mode:c.mode,merchant:c.merchant});
+ const o=await pay(base.slice(0,-1),{intent:'CAPTURE',purchase_units:[{custom_id:id,invoice_id:id,description:'ECU Fuel Academy · Compra digital',amount:{currency_code:'USD',value:Number(v.total).toFixed(2)}}],payment_source:{paypal:{experience_context:{shipping_preference:'NO_SHIPPING',user_action:'PAY_NOW',return_url:site+'/?pp=ok',cancel_url:site+'/?pp=cancel'}}}},id);
  const url=new URL(o.links.find(l=>['approve','payer-action'].includes(l.rel)).href);
  check(url.protocol==='https:'&&url.hostname===(c.mode==='sandbox'?'www.sandbox.paypal.com':'www.paypal.com'));
  await rpc('link',{id,remote:o.id});return res.json({url:url.href});
@@ -81,6 +81,7 @@ async function handler(req,res){
  check(o.id===remote&&o.purchase_units.length===1&&unit.custom_id===v.id&&unit.payee.merchant_id===c.merchant&&valid(unit.amount));
  if(o.status==='APPROVED'){
  check(c.mode==='sandbox'||env.PAYPAL_LIVE_ENABLED==='true');
+ await rpc('reserve',{remote});
  o=await pay(base+remote+'/capture',{},'cap-'+remote);
  }
  const cap=o.purchase_units[0].payments?.captures?.[0];
