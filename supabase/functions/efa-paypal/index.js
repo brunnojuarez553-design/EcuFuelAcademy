@@ -46,7 +46,7 @@ async function handler(req,res){
  const pay=(path,body,id)=>json(host+path,{Authorization:'Bearer '+token,...(id?{'PayPal-Request-Id':id,Prefer:'return=representation'}:{})},body);
  if(action==='save'){
  const w=await pay('/v1/notifications/webhooks/'+encodeURIComponent(c.webhook));
- check(w.url===site+'/api/paypal?action=webhook'&&['CHECKOUT.ORDER.APPROVED','PAYMENT.CAPTURE.COMPLETED'].every(n=>w.event_types.some(e=>e.name===n||e.name==='*')));
+ check(w.url===site+'/api/paypal?action=webhook'&&['CHECKOUT.ORDER.APPROVED','PAYMENT.CAPTURE.COMPLETED','PAYMENT.CAPTURE.REFUNDED','PAYMENT.CAPTURE.REVERSED'].every(n=>w.event_types.some(e=>e.name===n||e.name==='*')));
  if(c.mode==='live')check(b.confirm==='ACTIVAR'&&env.PAYPAL_LIVE_ENABLED==='true');
  await rpc('save',{buyer:user.id,sealed:seal(c)});return res.json({mode:c.mode});
  }
@@ -65,6 +65,10 @@ async function handler(req,res){
  const h=req.headers;
  const result=await pay('/v1/notifications/verify-webhook-signature',{auth_algo:h['paypal-auth-algo'],cert_url:h['paypal-cert-url'],transmission_id:h['paypal-transmission-id'],transmission_sig:h['paypal-transmission-sig'],transmission_time:h['paypal-transmission-time'],webhook_id:c.webhook,webhook_event:b});
  check(result.verification_status==='SUCCESS');
+ if(['PAYMENT.CAPTURE.REFUNDED','PAYMENT.CAPTURE.REVERSED'].includes(b.event_type)){
+ const r=b.resource, capture=b.event_type.endsWith('REVERSED')?r.id:r.supplementary_data?.related_ids?.capture_id||r.links?.find(l=>l.rel==='up')?.href.match(/captures\/([A-Z0-9]+)/)?.[1];
+ check(capture);await rpc('hold',{capture,reason:b.event_type});return res.status(204).end();
+ }
  if(!['CHECKOUT.ORDER.APPROVED','PAYMENT.CAPTURE.COMPLETED'].includes(b.event_type))return res.status(204).end();
  remote=b.event_type==='CHECKOUT.ORDER.APPROVED'?b.resource.id:b.resource.supplementary_data.related_ids.order_id;
  }else check(action==='finish');
