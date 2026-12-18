@@ -483,7 +483,7 @@ function editMedia(id){
 
 function catalogErrorMsg(catalog){return Object.assign(Error(catalog),{catalog})}
 function coverThumb(p){return /^https:\/\//.test(p.image_url)?'<img width="64" height="44" style="object-fit:contain;display:block" src="'+esc(p.image_url)+'" alt="">':''}
-function catalogActions(){return `<div class="row" style="margin:14px 0"><button class="tab" onclick="catalogBatch()">Importar productos</button><button class="tab" onclick="draftPrices()">Precios por lote</button></div>`}
+function catalogActions(){return `<div class="row" style="margin:14px 0"><button class="tab" onclick="catalogBatch()">Importar productos</button><button class="tab" onclick="draftPrices()">Precios por lote</button><button class="tab" onclick="efaReview(this)">Revisar entregas</button></div><div role="status" data-efa-review></div>`}
 function catalogButtons(p){return `<button class="tab" onclick="catalogAssets('${p.id}')">Archivos</button>`}
 function coverFields(){return `<label class="field">Subir portada pública<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"></label><small>JPG, PNG o WebP hasta 3 MB. La foto seleccionada reemplaza el enlace al guardar.</small><details open><summary>Vista previa</summary><article id="sample" style="padding:16px;overflow-wrap:anywhere;background:#edf2f7;color:#122437;border-radius:12px"></article></details>`}
 function setupPreview(){
@@ -670,3 +670,27 @@ async function loadIntake(panel){
  brand.onchange=()=>show(true);model.onchange=search.oninput=()=>show(false);show(true);box.dataset.loaded='1';
  }catch{box.textContent='No se pudo cargar la lista. Cierra y abre esta sección para reintentar.'}
 }
+
+window.efaReview=async function(button){
+ const box=button.parentElement.nextElementSibling;
+ if(!state.admin||!user)return;
+ const owner=user.id;
+ button.disabled=true;box.textContent='Revisando el catálogo…';
+ try{
+ const {data,error}=await db.rpc('efa_catalog_check');
+ if(error||!data?.length)throw Error();
+ if(!box.isConnected||user?.id!==owner||!state.admin)return;
+ const index=new Map(data.map(r=>[r.pid,r]));
+ const rows=matchesAdmin(adminItems,['name','slug','cat','kind']).filter(p=>p.kind!=='physical').map(p=>{
+ const r=index.get(p.id),issues=[];
+ if(!p.active)issues.push('Sin publicar');
+ if(!(p.price>0)||p.currency!=='USD')issues.push('Falta precio en USD');
+ if(!r)issues.push('Actualiza el catálogo');
+ else if(p.kind==='course'){if(!r.classes)issues.push('Sin clases publicadas')}
+ else if(!r.files)issues.push('Sin archivo apto vinculado');
+ return [esc(p.name),issues.join(' · ')||'Datos básicos completos',adminEdit('product',p.id)];
+ });
+ box.innerHTML='<h3>Control de entregas digitales</h3><p>Revisa los datos del catálogo. Antes de vender, prueba la descarga o la reproducción y confirma el cobro.</p>'+adminTable(['Producto','Revisión','Acción'],rows,'No hay productos digitales en esta búsqueda.');
+ }catch{box.textContent='No pudimos revisar las entregas. Inténtalo de nuevo.'}
+ finally{button.disabled=false}
+};
