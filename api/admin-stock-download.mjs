@@ -28,7 +28,7 @@ async function readRange(object, range, maxBytes) {
  return Buffer.from(await response.arrayBuffer());
 }
 
-async function extractOriginal(row) {
+export async function extractOriginal(row) {
  if(!/^ecu-stock-parte-0[1-5]\.zip$/.test(row.archive_key)||row.size_bytes>maxFile) throw new Error('Unsupported original');
  const tail=await readRange(row.archive_key,'bytes=-65557',65557);
  let end=tail.length-22;
