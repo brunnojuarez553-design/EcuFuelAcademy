@@ -430,24 +430,40 @@ function editMedia(id){
  const r=await db.from(table).select('reference_key,usd').limit(1000);
  if(!host.isConnected)return;
  if(r.error){host.textContent='No se pudieron consultar los precios.';return}
+ const audit=await db.rpc('efa_stock_status');
+ if(!host.isConnected)return;
+ const info=new Map((audit.data||[]).map(x=>[JSON.stringify(x.ref),x]));
+ const status=a=>{const x=info.get(JSON.stringify(a));return !x?'Sin verificar':x.linked?'Producto vinculado':x.ready?'Archivo único':x.files>1?'Revisar '+x.files+' archivos':'Revisar formato'};
  const prices=new Map(r.data.map(a=>[a.reference_key,a.usd]));
  const options=list=>[...new Set(list)].sort().map(v=>'<option>'+esc(v)+'</option>').join('');
- host.innerHTML=`<form class="formbox"><h3>Precios por lote</h3><p>Borradores privados. Guardar un precio no activa las compras.</p>
+ host.innerHTML=`<form class="formbox"><h3>Precios por lote</h3><p>Borradores privados. Guarda el precio y desmarca «Solo referencias sin precio» para preparar el lote. Verifica cada archivo antes de publicar.</p>
  <div class="formgrid"><label class="field">Marca<select name="brand"><option value="">Todas</option>${options(rows.map(a=>a[0]))}</select></label>
  <label class="field">Modelo<select name="model"></select></label>
  <label class="field">Motor o referencia<input name="term" type="search"></label>
  <label class="field">Precio unitario en USD<input name="usd" type="number" min="0.01" max="99999999.99" step="0.01" required></label></div>
  <label><input type="checkbox" name="empty" checked> Solo referencias sin precio</label>
+ <label class="field">Archivo<select name="review"><option value="">Todos</option><option value="ready">Únicos sin vincular</option><option value="check">Requieren revisión</option><option value="done">Vinculados</option></select></label>
  <strong></strong><div class="draft-preview"></div><button class="btn">Revisar lote</button><output role="status"></output></form>`;
  const f=host.querySelector('form'),{brand,model,term,usd,empty}=f.elements,b=f.querySelector('button'),out=f.querySelector('output');
+ const prepare=document.createElement('button');
+ prepare.type='button';prepare.className='tab';f.append(prepare);
  let batch=[];
+ const eligible=()=>batch.filter(a=>status(a)==='Archivo único'&&Number(prices.get(JSON.stringify(a)))>0);
+ prepare.onclick=async()=>{
+ const items=eligible().map(a=>({ref:JSON.stringify(a),price:prices.get(JSON.stringify(a))}));
+ if(!items.length||!confirm('¿Crear '+items.length+' productos inactivos con los precios ya guardados? Confirma que revisaste la compatibilidad. Los cambios posteriores de precio se harán en Productos.'))return;
+ prepare.disabled=true;
+ const result=await db.rpc('efa_stock_prepare',{batch:items});
+ alert(result.error?'No se pudo confirmar el lote. Revisa los productos antes de reintentar.':result.data+' productos preparados sin publicar.');
+ draftPrices();
+ };
  function filter(e){
  const group=rows.filter(a=>!brand.value||a[0]===brand.value);
  if(!e||e.target===brand)model.innerHTML='<option value="">Todos</option>'+options(group.map(a=>a[1]));
- batch=group.filter(a=>(!model.value||a[1]===model.value)&&a.join(' ').toLowerCase().includes(term.value.trim().toLowerCase())&&(!empty.checked||!prices.has(JSON.stringify(a))));
+ batch=group.filter(a=>({ready:status(a)==="Archivo único",check:/^(Revisar|Sin)/.test(status(a)),done:status(a)==="Producto vinculado","":true})[f.elements.review.value]&&(!model.value||a[1]===model.value)&&a.join(' ').toLowerCase().includes(term.value.trim().toLowerCase())&&(!empty.checked||!prices.has(JSON.stringify(a))));
  f.querySelector('strong').textContent=batch.length+' de '+rows.length+' referencias seleccionadas';
- f.querySelector('.draft-preview').innerHTML=batch.map(a=>'<div>'+esc(a[0]+' · '+a[2]+' · '+a[3])+' — '+(prices.has(JSON.stringify(a))?'USD '+prices.get(JSON.stringify(a)):'Sin precio')+'</div>').join('');
- b.disabled=!batch.length;out.textContent=''
+ f.querySelector('.draft-preview').innerHTML=batch.map(a=>'<div>'+esc(a[0]+' · '+a[2]+' · '+a[3]+' · '+status(a))+' — '+(prices.has(JSON.stringify(a))?'USD '+prices.get(JSON.stringify(a)):'Sin precio')+'</div>').join('');
+ prepare.disabled=!eligible().length;prepare.textContent='Preparar productos inactivos ('+eligible().length+')';b.disabled=!batch.length||batch.some(a=>status(a)==='Producto vinculado');out.textContent=b.disabled&&batch.length?'Filtra por archivos únicos sin vincular. Los vinculados se editan en Productos.':''
  }
  filter();f.oninput=filter;
  f.onsubmit=async e=>{
