@@ -1,7 +1,7 @@
 
 /* Section inspection lenses; each layer shares the original image geometry. */
-.pagehead.cover.empresa{background-image:url("assets/banner-inspection/empresa-exterior.webp")}
-.pagehead.cover.contacto{background-image:url("assets/banner-inspection/contacto-exterior.webp")}
+.pagehead.cover.empresa{background-image:url("assets/banner-inspection/empresa-exterior-hd.webp")}
+.pagehead.cover.contacto{background-image:url("assets/banner-inspection/contacto-exterior-hd.webp")}
 .pagehead.cover.calibraciones:not([data-service-banner]){background-image:url("assets/banner-inspection/calibraciones-exterior.webp")}
 .pagehead[data-banner-inspection]{--inspect-x:75%;--inspect-y:52%;--inspect-radius:clamp(90px,10vw,160px);overflow:hidden;isolation:isolate}
 .pagehead[data-banner-inspection] .wrap{position:relative;z-index:2}
@@ -21,3 +21,7 @@
  .pagehead[data-service-banner] .banner-inspection-image{background-image:linear-gradient(90deg,#102034ec,#1020345c),var(--banner-interior);background-position:center;background-size:cover}
 }
 @media(prefers-reduced-motion:reduce){.banner-inspection-image,.banner-inspection-ring{transition:none}}
+
+/* Preserve crisp detail on the right while keeping the title readable. */
+.pagehead.cover:is(.empresa,.contacto)::after{background:linear-gradient(90deg,#080e17f2 0%,#080e17af 43%,#080e1725 73%,#080e1708 100%)}
+@media(max-width:600px){.pagehead.cover:is(.empresa,.contacto)::after{background:linear-gradient(90deg,#080e17ef,#080e1790 57%,#080e172b)}}

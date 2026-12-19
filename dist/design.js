@@ -177,7 +177,7 @@ render();
 /* Pointer-driven inspection lens, with a touch/keyboard toggle. */
 (() => {
   const img = new Image();
-  img.src = 'assets/hero-internals.webp';
+  img.src = 'assets/hero-internals-hd.webp';
   const setActive = (hero, active) => { hero.dataset.scanActive = String(active); };
   const move = (hero, x, y) => {
     hero.style.setProperty('--scan-x', x);

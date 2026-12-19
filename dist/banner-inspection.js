@@ -2,7 +2,7 @@
 (() => {
  const app=document.getElementById('app'); if(!app)return;
  const assets='assets/banner-inspection/';
- const main={tienda:'tienda-interior.webp',calibraciones:'../calibraciones.webp',academia:'academia-interior.webp',empresa:'empresa-interior.webp',contacto:'contacto-interior.webp'};
+ const main={tienda:'tienda-interior.webp',calibraciones:'../calibraciones.webp',academia:'academia-interior.webp',empresa:'empresa-interior-hd.webp',contacto:'contacto-interior-hd.webp'};
  const services=new Set(['stage-1','stage-2','egr-off','mejora-de-consumo','inmo-off','dpf-off','otro-servicio']);
  const update=()=>{
    const banner=app.querySelector('.pagehead');if(!banner||banner.hasAttribute('data-banner-inspection'))return;
