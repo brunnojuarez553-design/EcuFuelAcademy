@@ -351,12 +351,70 @@ async function academyFile(action,id,extra={}){
  if(!response.ok)throw Error(response.status===503?'La reproducción de video está pendiente de configuración.':'No pudimos procesar el recurso. Revisa tu acceso.');
  return response;
 }
+
+async function uploadLesson(id,file,kind,report){
+ if(!file?.size||file.size>5368709120||file.name.length>160)throw Error('Usa archivos de hasta 5 GB y nombres de hasta 160 caracteres.');
+ if(kind==='video'&&(!/\.mp4$/i.test(file.name)||await file.slice(4,8).text()!=='ftyp'))throw Error('Selecciona un video MP4 válido.');
+ const key=crypto.randomUUID(),chunk=3145728,tags=[];
+ const send=async(action,extra={})=>(await academyFile(action,id,{key,kind,name:file.name,size:file.size,...extra})).json();
+ const {id:upload}=await send('start');
+ try{
+ for(let i=0;i<file.size;i+=chunk){
+ const first=i%(2*chunk)!==0,stage=!first&&i+chunk<file.size;
+ const data=await new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('No se pudo leer el archivo.'));r.readAsDataURL(file.slice(i,i+chunk))});
+ const result=await send(stage?'stage':'part',{upload,part:tags.length+1,first,data});
+ if(!stage)tags.push(result.tag);
+ report(Math.min(99,Math.floor(100*(i+chunk)/file.size)));
+ }
+ await send('finish',{upload,tags});report(100);
+ }catch(e){await send('abort',{upload,part:tags.length+1}).catch(()=>{});throw e}
+}
+async function mountLessonPlayer(slot,file,id,editing){
+ const owner=user?.id;
+ const link=async()=>(await (await academyFile('link',file.id)).json()).url;
+ const progress=editing?null:(await db.from('lesson_progress').select('seconds_watched').eq('user_id',owner).eq('lesson_id',id).maybeSingle()).data;
+ const url=await link();
+ if(!slot.isConnected||user?.id!==owner)return;
+ slot.innerHTML='<div style="background:#07121f;border-radius:14px;overflow:hidden;position:relative;border-bottom:3px solid #ff7926"><video aria-label="Video de la clase" controls playsinline preload="metadata" controlslist="nodownload" style="display:block;width:100%;aspect-ratio:16/9;object-fit:contain;accent-color:#ff7926"></video><span style="position:absolute;right:4%;top:7%;color:#fff9;font:12px sans-serif;text-shadow:0 1px 4px #000;pointer-events:none;max-width:94%;overflow:hidden"></span></div><div class="row" style="margin:12px 0"><label>Velocidad <select style="width:auto;padding:6px">'+[0.75,1,1.25,1.5,2].map(v=>'<option '+(v===1?'selected':'')+' value="'+v+'">'+v+'×</option>').join('')+'</select></label><small role="status"></small></div>';
+ const v=slot.querySelector('video'),note=slot.querySelector('small'),speed=slot.querySelector('select'),mark=slot.querySelector('span');
+ mark.textContent=user.email||'ECU Fuel Academy';
+ speed.onchange=()=>v.playbackRate=Number(speed.value);
+ let position=progress?.seconds_watched||0,last=0,expires=Date.now()+1100000,refreshing=false;
+ function save(){
+ if(editing||owner!==user?.id||!v.currentTime||!slot.isConnected)return;
+ last=Date.now();
+ db.from('lesson_progress').upsert({user_id:owner,lesson_id:id,seconds_watched:Math.floor(v.currentTime),updated_at:new Date().toISOString()}).then(({error})=>{if(error)note.textContent='No se pudo guardar el avance.'});
+ }
+ async function renew(){
+ if(refreshing||!slot.isConnected||user?.id!==owner)return;
+ refreshing=true;
+ const playing=!v.paused||!!v.error;
+ position=v.currentTime||position;
+ try{const next=await link();if(!slot.isConnected||user?.id!==owner)return;
+ expires=Date.now()+1100000;v.src=next;if(playing)await v.play()}
+ catch{v.pause();note.textContent='Vuelve a abrir la clase para verificar tu acceso.'}
+ finally{refreshing=false}
+ }
+ v.onloadedmetadata=()=>{if(position>0&&position<v.duration-2)v.currentTime=position;v.playbackRate=Number(speed.value)};
+ v.ontimeupdate=()=>{mark.style.top=(7+Math.floor(v.currentTime/30)%3*21)+'%';if(!v.paused&&Date.now()-last>15000)save();if(Date.now()>expires&&!v.paused)renew()};
+ v.onpause=save;
+ v.onerror=()=>{if(Date.now()>expires&&!refreshing)renew();else note.textContent='No se pudo reproducir el video. Verifica la conexión y el formato MP4.'};
+ const observer=new MutationObserver(()=>{if(!v.isConnected){observer.disconnect();v.pause();v.removeAttribute('src');v.load()}});
+ observer.observe(document.body,{childList:true,subtree:true});
+ v.closest('dialog')?.addEventListener('close',()=>v.pause(),{once:true});
+ v.src=url;
+}
 async function lessonMedia(container,id,editing=false){
  const {data,error}=await db.from('academy_resources').select('id,label,kind,size_bytes,video_id').eq('lesson_id',id).order('created_at');
  if(!container.isConnected)return;
  if(error){container.textContent='No se pudieron cargar los recursos.';return}
+ const media=await db.from('efa_lesson_files').select('*').eq('lesson_id',id).order('created_at');
+ if(!container.isConnected)return;
+ if(media.error){container.textContent='No pudimos verificar los materiales de la clase.';return}
+ const clip=media.data.find(x=>x.kind==='video');
+ data.push(...media.data.filter(x=>x.kind==='material').map(x=>({...x,r2:true})));
  const video=data.find(r=>r.kind==='video'),files=data.filter(r=>r.kind==='material');
- container.innerHTML='<div data-player></div>'+(files.length?'<h4>Material de apoyo</h4>':'');
+ container.innerHTML='<div data-player></div>'+(files.length?'<h4>Material complementario</h4>':'');
  for(const f of files){
   const button=document.createElement('button');button.className='tab';button.type='button';
   button.style.cssText='display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;margin-bottom:8px;text-align:left;min-height:44px';
@@ -364,6 +422,7 @@ async function lessonMedia(container,id,editing=false){
   button.onclick=async()=>{
    button.disabled=true;
    try{
+    if(f.r2){const {url}=await (await academyFile('link',f.id)).json();const a=document.createElement('a');a.href=url;a.rel='noreferrer';a.download=f.label;a.click();return}
     const res=await academyFile('download',f.id);
     const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download=f.label;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
    }catch(e){toast(e.message)}finally{button.disabled=false}
@@ -372,33 +431,30 @@ async function lessonMedia(container,id,editing=false){
  }
  if(editing){
   const editor=document.createElement('div');
-  editor.innerHTML='<form><label class="field">ID del video en Bunny Stream<input required name="video" placeholder="Identificador del video" value="'+esc(video?.video_id||'')+'"></label><button class="btn">Guardar video</button></form><hr><form><label class="field">Materiales · hasta 3 MB por archivo<input type="file" style="max-width:100%" name="file" multiple required></label><button class="btn">Subir material</button></form><p role="status"></p>';
+
+  editor.innerHTML='<form><label class="field">Video MP4 · H.264 y AAC · hasta 5 GB<input type="file" accept="video/mp4,.mp4" name="file" required></label><button class="btn">'+(clip?'Reemplazar video':'Subir video')+'</button></form><hr><form><label class="field">Material complementario<input type="file" multiple name="file" required></label><button class="btn">Subir materiales</button></form><progress max="100" value="0" style="width:100%;accent-color:#ff7926"></progress><p role="status" style="overflow-wrap:anywhere"></p>';
   container.append(editor);
-  const [v,f]=editor.querySelectorAll('form'),msg=editor.querySelector('p');
+  const msg=editor.querySelector('p'),bar=editor.querySelector('progress');
   editor.onsubmit=async e=>{
-   e.preventDefault();const form=e.target,b=form.querySelector('button:not([type=button])');if(b.disabled)return;
-   b.disabled=true;msg.textContent='Guardando…';
+   e.preventDefault();
+   const kind=e.target===editor.querySelector('form')?'video':'material',chosen=[...e.target.elements.file.files];
+   if(kind==='video'&&clip&&!confirm('¿Reemplazar el video de esta clase?'))return;
+   const controls=editor.querySelectorAll('input,button');
+   controls.forEach(c=>c.disabled=true);
+   let done=0;
    try{
-    if(form===v){
-     const video_id=v.elements.video.value.trim();
-     if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(video_id))throw Error('Revisa el identificador del video.');
-     const table=db.from('academy_resources');
-     const result=await (video?table.update({video_id}).eq('id',video.id):table.insert({lesson_id:id,kind:'video',label:'Video de la lección',video_id})).select('id').single();
-     if(result.error)throw Error('No se pudo vincular el video.');
-    }else{
-     const chosen=[...f.elements.file.files];for(const file of chosen){
-     if(!file?.size||file.size>3145728||file.name.length>160)throw Error('Elige un archivo de hasta 3 MB con un nombre de hasta 160 caracteres.');
-     }
-     let done=0;
-     for(const file of chosen){
-     msg.textContent='Subiendo '+(done+1)+' de '+chosen.length+' · '+file.name;
-     const data=await new Promise((ok,fail)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=()=>fail(Error('No se pudo leer el archivo.'));reader.readAsDataURL(file)});
-     try{await academyFile('upload',id,{name:file.name,data});done++}catch{f.reset();throw Error('Se guardaron '+done+' archivos. Reintenta desde '+file.name+'.')}
-     }
+    for(const file of chosen){
+     const show=n=>{bar.value=n;msg.textContent=file.name+' · '+n+' % · '+(done+1)+' de '+chosen.length};
+     show(0);await uploadLesson(id,file,kind,show);done++;
     }
-    toast('Recurso guardado.');lessonMedia(container,id,true);
-   }catch(err){msg.textContent=err.message;b.disabled=false}
+    toast('Carga completada.');await lessonMedia(container,id,true);
+   }catch(err){msg.textContent=err.message+' Archivos guardados en este lote: '+done+'.';controls.forEach(c=>c.disabled=false)}
   };
+ }
+ if(clip){
+  const target=container.querySelector('[data-player]');
+  try{await mountLessonPlayer(target,clip,id,editing)}catch{target.textContent='No se pudo abrir el video. Verifica tu acceso.'}
+  return;
  }
  if(!video)return;
  const slot=container.querySelector('[data-player]');
