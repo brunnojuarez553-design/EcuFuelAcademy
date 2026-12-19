@@ -109,7 +109,7 @@ function adminSection(){
 function profileName(id){return adminData.profiles.find(p=>p.id===id)?.full_name||id.slice(0,8)}
 function courseName(id){const c=adminData.courses.find(c=>c.id===id);return adminItems.find(p=>p.id===c?.product_id)?.name||'Curso'}
 function focusCourse(id){courseFocus=id;render()}
-function courseStructure(){const c=adminData.courses.find(x=>x.id===courseFocus);if(!c)return empty('Curso no disponible.');const modules=adminData.modules.filter(m=>m.course_id===c.id).sort((a,b)=>a.position-b.position);return '<div class="admin-course-head"><button class="tab" onclick="focusCourse(null)">Volver a cursos</button><h3>'+esc(courseName(c.id))+'</h3>'+'<button class="tab" onclick="academyReport()">Progreso de alumnos</button><button class="tab" onclick="academyPreview()">Vista previa</button>'+adminNew('module','Nuevo módulo')+'</div>'+ (modules.length?modules.map(m=>'<article class="admin-module"><div class="admin-toolbar"><div><h3>'+esc(m.title)+'</h3><p class="muted">Orden '+m.position+'</p></div><div class="row">'+adminEdit('module',m.id)+'<button class="tab" onclick="openAdminEditor(\'lesson\',\'\',\''+m.id+'\')">Nueva lección</button></div></div>'+adminTable(['Lección','Duración','Estado','Acción'],adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>[esc(l.title),l.duration_seconds==null?'—':Math.floor(l.duration_seconds/60)+' min',adminStatus(l.published),adminEdit('lesson',l.id)+' <button class="tab" onclick="editMedia(\''+l.id+'\')">Recursos</button>']),'Todavía no hay lecciones.')+'</article>').join(''):empty('Todavía no hay módulos.'))}
+function courseStructure(){const c=adminData.courses.find(x=>x.id===courseFocus);if(!c)return empty('Curso no disponible.');const modules=adminData.modules.filter(m=>m.course_id===c.id).sort((a,b)=>a.position-b.position);return '<div class="admin-course-head"><button class="tab" onclick="focusCourse(null)">Volver a cursos</button><h3>'+esc(courseName(c.id))+'</h3>'+'<button class="tab" onclick="academyReport()">Progreso de alumnos</button><button class="tab" onclick="academyPreview()">Vista previa</button>'+adminNew('module','Nuevo módulo')+'</div>'+ (modules.length?modules.map(m=>'<article class="admin-module"><div class="admin-toolbar"><div><h3>'+esc(m.title)+'</h3><p class="muted">Orden '+m.position+'</p></div><div class="row">'+adminEdit('module',m.id)+'<button class="tab" onclick="openAdminEditor(\'lesson\',\'\',\''+m.id+'\')">Nueva lección</button><button class="tab" onclick="importAcademyVideos(\''+m.id+'\')">Importar videos</button></div></div>'+adminTable(['Lección','Duración','Estado','Acción'],adminData.lessons.filter(l=>l.module_id===m.id).sort((a,b)=>a.position-b.position).map(l=>[esc(l.title),l.duration_seconds==null?'—':Math.floor(l.duration_seconds/60)+' min',adminStatus(l.published),adminEdit('lesson',l.id)+' <button class="tab" onclick="editMedia(\''+l.id+'\')">Recursos</button>']),'Todavía no hay lecciones.')+'</article>').join(''):empty('Todavía no hay módulos.'))}
 function admin(){
  const h=heading('Administración','Panel administrativo','Administra el catálogo, la academia, los clientes y las operaciones.');
  if(authBusy)return h+section(empty('Verificando permisos…'));
@@ -750,3 +750,72 @@ window.efaReview=async function(button){
  }catch{box.textContent='No pudimos revisar las entregas. Inténtalo de nuevo.'}
  finally{button.disabled=false}
 };
+
+
+function academyImportKey(name){
+ return name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
+}
+function academyImportTitle(name){return name.replace(/\.mp4$/i,'').trim()}
+function academyLocalDuration(file){
+ return new Promise(resolve=>{
+  const video=document.createElement('video'),url=URL.createObjectURL(file);
+  let timer; const finish=duration=>{clearTimeout(timer);video.onloadedmetadata=video.onerror=null;video.removeAttribute('src');video.load();URL.revokeObjectURL(url);resolve(duration)};
+  video.preload='metadata';video.onloadedmetadata=()=>finish(Number.isFinite(video.duration)&&video.duration>0?Math.round(video.duration):null);
+  video.onerror=()=>finish(null);timer=setTimeout(()=>finish(null),8000);video.src=url;
+ });
+}
+function importAcademyVideos(moduleId){
+ if(!state.admin||!adminData.modules.some(m=>m.id===moduleId&&m.course_id===courseFocus))return;
+ const owner=user?.id,m=document.querySelector('#modal'),module=adminData.modules.find(x=>x.id===moduleId);
+ m.innerHTML='<h3>Importar videos al módulo</h3><p class="muted">'+esc(module.title)+'</p><p>Selecciona los MP4 del módulo. Se crearán las lecciones en orden alfanumérico, como borradores. Los videos ya cargados no se reemplazarán.</p><form style="grid-template-columns:minmax(0,1fr)"><label class="field">Videos MP4<input name="files" type="file" accept="video/mp4,.mp4" multiple required></label><p data-batch-summary></p><ol data-batch-list style="max-height:220px;overflow:auto;overflow-wrap:anywhere;padding-left:24px"></ol><progress max="100" value="0" style="width:100%;accent-color:#ff7926"></progress><p role="status" style="overflow-wrap:anywhere" aria-live="polite"></p><div class="row"><button class="btn" type="submit">Iniciar importación</button><button class="tab" type="button" data-batch-stop hidden>Detener después del video actual</button><button class="tab" type="button" data-batch-close>Cerrar</button></div></form>';
+ const form=m.querySelector('form'),input=form.elements.files,summary=form.querySelector('[data-batch-summary]'),list=form.querySelector('[data-batch-list]'),status=form.querySelector('[role=status]'),bar=form.querySelector('progress'),start=form.querySelector('[type=submit]'),stop=form.querySelector('[data-batch-stop]'),close=form.querySelector('[data-batch-close]');
+ let running=false,stopping=false,changed=false;
+ const selected=()=>[...input.files].sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}));
+ function line(text){const li=document.createElement('li');li.textContent=text;list.append(li);return li}
+ input.onchange=()=>{const files=selected();list.replaceChildren();summary.textContent=files.length+' video(s) · '+(files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(1)+' MB';files.forEach(f=>line(f.name));status.textContent='';bar.value=0};
+ const guard=e=>{if(running)e.preventDefault()};
+ m.addEventListener('cancel',guard);m.addEventListener('close',()=>{m.removeEventListener('cancel',guard);if(changed)loadAdmin(true)},{once:true});
+ close.onclick=()=>{if(!running)m.close()};
+ stop.onclick=()=>{stopping=true;stop.disabled=true;stop.textContent='Deteniendo al finalizar el video…'};
+ form.onsubmit=async e=>{
+  e.preventDefault();if(running||!state.admin||user?.id!==owner)return;
+  const files=selected();
+  if(!files.length)return;
+  if(files.some(f=>!f.size||f.size>5368709120||f.name.length>160||!/\.mp4$/i.test(f.name))){status.textContent='Solo videos MP4 de hasta 5 GB y nombres de hasta 160 caracteres.';return}
+  if(new Set(files.map(f=>academyImportKey(f.name))).size!==files.length){status.textContent='Hay nombres duplicados. Selecciona archivos con nombres únicos.';return}
+  running=true;stopping=false;start.disabled=input.disabled=close.disabled=true;stop.hidden=false;stop.disabled=false;stop.textContent='Detener después del video actual';list.replaceChildren();
+  let done=0,skipped=0,failed=0,processed=0;
+  try{
+   const {data:lessons,error}=await db.from('lessons').select('id,title,position,published').eq('module_id',moduleId).order('position');
+   if(error)throw error;
+   const existing=[];
+   for(let i=0;i<lessons.length;i+=100){
+    const {data:media,error:mediaError}=await db.from('efa_lesson_files').select('id,lesson_id,label').eq('kind','video').in('lesson_id',lessons.slice(i,i+100).map(l=>l.id));
+    if(mediaError)throw mediaError;existing.push(...media);
+   }
+   let pos=Math.max(0,...lessons.map(l=>l.position));
+   for(const file of files){
+    if(stopping||!state.admin||user?.id!==owner)break;
+    const item=line(file.name+' · En espera'),index=processed+1;
+    try{
+     if(existing.some(f=>academyImportKey(f.label)===academyImportKey(file.name))){skipped++;item.textContent=file.name+' · Ya cargado';continue}
+     if(await file.slice(4,8).text()!=='ftyp')throw Error('El archivo no tiene un formato MP4 reconocido.');
+     const title=academyImportTitle(file.name);
+     let lesson=lessons.find(l=>academyImportKey(l.title)===academyImportKey(title));
+     if(lesson&&(lesson.published||existing.some(f=>f.lesson_id===lesson.id)))throw Error('Existe una lección con ese título. Revisa el contenido antes de reemplazarlo.');
+     if(!lesson){
+      const duration=await academyLocalDuration(file);
+      const {data,error}=await db.from('lessons').insert({module_id:moduleId,title,position:++pos,description:'',duration_seconds:duration,published:false}).select('id,title,position,published').single();
+      if(error)throw error;lesson=data;lessons.push(lesson);changed=true;
+     }
+     await uploadLesson(lesson.id,file,'video',percent=>{item.textContent=file.name+' · '+percent+' %';bar.value=(processed+percent/100)*100/files.length;status.textContent='Video '+index+' de '+files.length+' · '+percent+' %'});
+     existing.push({lesson_id:lesson.id,label:file.name});done++;changed=true;item.textContent=file.name+' · Cargado';
+    }catch(err){failed++;item.textContent=file.name+' · Error: '+(err.message||'No se pudo completar la carga.')+' (puedes reintentar el lote).'}
+    finally{processed++;bar.value=processed*100/files.length}
+   }
+   status.textContent=(stopping?'Importación detenida. ':'Importación terminada. ')+done+' cargados, '+skipped+' ya existentes, '+failed+' con error, '+(files.length-processed)+' pendientes.';
+  }catch(err){status.textContent='No se pudo preparar la importación: '+(err.message||'revisa la conexión.')}
+  finally{running=false;start.disabled=input.disabled=close.disabled=false;stop.hidden=true}
+ };
+ m.showModal();
+}
