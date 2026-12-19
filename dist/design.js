@@ -224,9 +224,10 @@ render();
   const quoteOnly=p=>p.price==null||p.price===''||!Number.isFinite(Number(p.price));
   const price = (p,n=1) => quoteOnly(p)?'Consultar precio': esc(p.currency||'USD')+' '+numberVe(Number(p.price)*n);
   const count = id => state.cart.filter(x=>x===id).length;
-  const available = p => p.kind!=='physical'||p.stock==null||Number(p.stock)>0;
+  const courseLocked = p => p.kind==='course' && !(Number.isFinite(Number(p.price)) && Number(p.price)>0 && p.currency==='USD');
+  const available = p => !courseLocked(p)&&(p.kind!=='physical'||p.stock==null||Number(p.stock)>0);
   const canAdd = p => available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
-  const status = p => p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'Disponible':'Agotado';
+  const status = p => courseLocked(p)?'Inscripciones próximamente':p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'Disponible':'Agotado';
   const picture = p => typeof p.image_url==='string' && /^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':icon(p.icon);
   const action = (label, name, id, extra='') => '<button type="button" class="'+(name==='add'?'btn':'btn secondary')+'" data-shop-action="'+name+'" data-shop-id="'+esc(id)+'" '+extra+'>'+label+'</button>';
   const products = () => state.items.filter(p=>p.type==='tienda');
@@ -262,7 +263,7 @@ render();
   };
   document.querySelector('#modal').addEventListener('close',()=>document.querySelector('#modal').classList.remove('shop-modal'));
   add=function(id){
-    const p=state.items.find(x=>x.id===id);if(!p||!canAdd(p)){toast('No hay más unidades disponibles para este artículo.');return}
+    const p=state.items.find(x=>x.id===id);if(p&&courseLocked(p)){toast('Las inscripciones de este curso aún no están habilitadas.');return}if(!p||!canAdd(p)){toast('No hay más unidades disponibles para este artículo.');return}
     state.cart.push(id);persist();update();const m=document.querySelector('#modal');if(m.open)m.close();updateResults();toast('Producto agregado al carrito.');
   };
   const grouped=()=>[...new Set(state.cart)].map(id=>({id,p:state.items.find(x=>x.id===id),qty:count(id)}));
@@ -407,7 +408,8 @@ render();
 (() => {
  const baseCatalogue=catalogue,baseDetail=detail,baseAccount=account;
  const duration=n=>n==null?'Duración por confirmar':Number(n)<60?Number(n)+' min':Math.floor(Number(n)/60)+' h '+(Number(n)%60?Number(n)%60+' min':'');
- const currency=p=>esc(p.currency||'USD')+' '+numberVe(p.price);
+ const locked=p=>!(Number.isFinite(Number(p.price))&&Number(p.price)>0&&p.currency==='USD');
+ const currency=p=>locked(p)?'Inscripciones próximamente':esc(p.currency||'USD')+' '+numberVe(p.price);
  const pic=p=>p&&typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="academy-card-fallback">'+icon('academy')+'</div>';
  const courses=()=>state.items.filter(p=>p.type==='academia');
  let search='',cat='',courseData=[],metadataLoad=false,metaError=false,room=null,roomSeq=0;
@@ -416,7 +418,7 @@ render();
   try{const {data,error}=await db.from('courses').select('id,product_id,instructor,duration_minutes,requirements,syllabus');if(error)throw error;courseData=data||[];metaError=false;}catch{metaError=true;}finally{metadataLoad=false;if(location.hash==='#academia')render()}
  }
  const metadata=p=>courseData.find(c=>c.product_id===p.id);
- const courseCard=p=>{const c=metadata(p);return '<article class="card academy-course"><div class="academy-course-media">'+pic(p)+'<span class="academy-course-format">EN LÍNEA</span></div><div class="card-body"><span class="tag">'+esc(p.cat||'Formación')+'</span><h3>'+esc(p.name)+'</h3><p class="academy-excerpt">'+esc(p.desc||'Consulta el programa del curso.')+'</p><div class="academy-meta">'+icon('academy')+' '+esc(c?.instructor||'Instructor por confirmar')+'<span>'+esc(duration(c?.duration_minutes))+'</span></div><div class="academy-card-bottom"><strong class="price">'+currency(p)+'</strong><button class="btn" data-academy-action="detail" data-academy-id="'+esc(p.id)+'">Ver programa</button></div>'+(Number(p.price)>0&&p.currency==='USD'?'<button type="button" class="btn secondary" data-shop-action="add" data-shop-id="'+esc(p.id)+'">Agregar al carrito</button>':'')+'</div></article>'};
+ const courseCard=p=>{const c=metadata(p);return '<article class="card academy-course"><div class="academy-course-media">'+pic(p)+'<span class="academy-course-format">EN LÍNEA</span></div><div class="card-body"><span class="tag">'+esc(p.cat||'Formación')+'</span><h3>'+esc(p.name)+'</h3><p class="academy-excerpt">'+esc(p.desc||'Consulta el programa del curso.')+'</p><div class="academy-meta">'+icon('academy')+' '+esc(c?.instructor||'Instructor por confirmar')+'<span>'+esc(duration(c?.duration_minutes))+'</span></div><div class="academy-card-bottom"><strong class="price">'+currency(p)+'</strong><button class="btn" data-academy-action="detail" data-academy-id="'+esc(p.id)+'">Ver programa</button></div>'+(!locked(p)?'<button type="button" class="btn secondary" data-shop-action="add" data-shop-id="'+esc(p.id)+'">Agregar al carrito</button>':'<button type="button" class="btn secondary" disabled aria-disabled="true">'+icon('shield')+' Inscripción bloqueada</button>')+'</div></article>'};
  const list=()=>courses().filter(p=>(!cat||p.cat===cat)&&String(p.name+' '+p.desc+' '+p.cat).toLowerCase().includes(search.toLowerCase()));
  function refreshResults(){const out=document.querySelector('#academy-results');if(!out)return;const rows=list();document.querySelector('#academy-count').textContent=rows.length+' '+(rows.length===1?'curso':'cursos');out.innerHTML=rows.length?rows.map(courseCard).join(''):'<div class="shop-empty">'+icon('academy')+'<h3>'+(courses().length?'No encontramos cursos con esos filtros':'Pronto estarán disponibles nuestros cursos')+'</h3><p>'+(courses().length?'Intenta con otra búsqueda.':'Estamos preparando los programas de capacitación. Consulta con nuestro equipo para conocer las novedades.')+'</p><a class="btn secondary" href="'+whats+'" target="_blank" rel="noopener">Consultar por los cursos</a></div>'}
  catalogue=function(type,...args){
@@ -432,7 +434,7 @@ render();
    if(c){const r=await db.from('course_modules').select('id,title,position,lessons(id,title,position,duration_seconds,published)').eq('course_id',c.id).order('position');if(r.error)throw r.error;mods=r.data||[]}}
   catch{unavailable=true}
   if(!m.open||m.querySelector('h2')?.textContent!==p.name)return;
-  m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="academy-detail-head"><div class="shop-detail-media">'+pic(p)+'</div><div><div class="tag">Curso en línea</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc(p.desc)+'</p><p>'+esc(c?.instructor||'Instructor por confirmar')+' · '+esc(duration(c?.duration_minutes))+'</p><p class="price">'+currency(p)+'</p><div class="row"><button class="btn" data-academy-action="add" data-academy-id="'+esc(p.id)+'">Agregar al carrito</button><a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, quisiera información del curso '+p.name)+'" target="_blank" rel="noopener">Consultar</a></div></div></div><div class="academy-detail-program"><h3>Requisitos</h3><p>'+esc(c?.requirements||'Por confirmar con el instructor.')+'</p><h3>Contenido del curso</h3><p>'+esc(c?.syllabus||'El programa detallado se publicará cuando esté disponible.')+'</p>'+ (unavailable?'<p class="muted">No pudimos cargar el contenido del curso completo en este momento.</p>':mods.map((x,i)=>'<details class="details"><summary>Módulo '+(i+1)+' · '+esc(x.title)+'</summary><ul>'+ (x.lessons||[]).filter(l=>l.published).sort((a,b)=>a.position-b.position).map(l=>'<li>'+esc(l.title)+'</li>').join('')+'</ul></details>').join(''))+'</div>';
+  m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="academy-detail-head"><div class="shop-detail-media">'+pic(p)+'</div><div><div class="tag">Curso en línea</div><h2>'+esc(p.name)+'</h2><p class="muted">'+esc(p.desc)+'</p><p>'+esc(c?.instructor||'Instructor por confirmar')+' · '+esc(duration(c?.duration_minutes))+'</p><p class="price">'+currency(p)+'</p><div class="row">'+(locked(p)?'<button class="btn" type="button" disabled aria-disabled="true">'+icon('shield')+' Inscripción bloqueada</button>':'<button class="btn" data-academy-action="add" data-academy-id="'+esc(p.id)+'">Agregar al carrito</button>')+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, quisiera información del curso '+p.name)+'" target="_blank" rel="noopener">Consultar</a></div></div></div><div class="academy-detail-program">'+(locked(p)?'<p class="muted">Las inscripciones se habilitarán cuando esté disponible el método de pago. Por ahora puedes consultar el programa.</p>':'')+'<h3>Requisitos</h3><p>'+esc(c?.requirements||'Por confirmar con el instructor.')+'</p><h3>Contenido del curso</h3><p>'+esc(c?.syllabus||'El programa detallado se publicará cuando esté disponible.')+'</p>'+ (unavailable?'<p class="muted">No pudimos cargar el contenido del curso completo en este momento.</p>':mods.map((x,i)=>'<details class="details"><summary>Módulo '+(i+1)+' · '+esc(x.title)+'</summary><ul>'+ ((x.lessons||[]).filter(l=>l.published).sort((a,b)=>a.position-b.position).map(l=>'<li>'+esc(l.title)+'</li>').join('')||'<li>Contenido reservado para alumnos inscritos.</li>')+'</ul></details>').join(''))+'</div>';
  };
  const activeEnrollment=id=>state.enrollments.find(e=>e.course_id===id&&e.status==='active');
  async function openRoom(id){
