@@ -348,8 +348,18 @@ async function academyFile(action,id,extra={}){
  const {data:{session}}=await db.auth.getSession();
  if(!session)throw Error('Ingresa de nuevo a tu cuenta.');
  const response=await fetch('/api/academy',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({action,id,...extra})});
- if(!response.ok)throw Error(response.status===503?'La reproducción de video está pendiente de configuración.':'No pudimos procesar el recurso. Revisa tu acceso.');
+ if(!response.ok){const error=Error(response.status===503?'El servicio de archivos no está disponible temporalmente.':'No pudimos procesar el recurso (HTTP '+response.status+').');error.status=response.status;throw error}
  return response;
+}
+
+async function academyRetryPart(fn,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
+ for(let attempt=0;;attempt++){
+  try{return await fn()}catch(error){
+   const transient=error instanceof TypeError||error.status===408||error.status===429||(error.status>=500&&error.status<=599);
+   if(!transient||attempt>=3)throw error;
+   await wait(800*2**attempt);
+  }
+ }
 }
 
 async function uploadLesson(id,file,kind,report){
@@ -357,16 +367,26 @@ async function uploadLesson(id,file,kind,report){
  if(kind==='video'&&(!/\.mp4$/i.test(file.name)||await file.slice(4,8).text()!=='ftyp'))throw Error('Selecciona un video MP4 válido.');
  const key=crypto.randomUUID(),chunk=3145728,tags=[];
  const send=async(action,extra={})=>(await academyFile(action,id,{key,kind,name:file.name,size:file.size,...extra})).json();
+ const encode=slice=>new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('No se pudo leer el archivo.'));r.readAsDataURL(slice)});
  const {id:upload}=await send('start');
  try{
- for(let i=0;i<file.size;i+=chunk){
- const first=i%(2*chunk)!==0,stage=!first&&i+chunk<file.size;
- const data=await new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('No se pudo leer el archivo.'));r.readAsDataURL(file.slice(i,i+chunk))});
- const result=await send(stage?'stage':'part',{upload,part:tags.length+1,first,data});
- if(!stage)tags.push(result.tag);
- report(Math.min(99,Math.floor(100*(i+chunk)/file.size)));
- }
- await send('finish',{upload,tags});report(100);
+  for(let i=0;i<file.size;i+=2*chunk){
+   const part=tags.length+1,paired=i+chunk<file.size;
+   const firstData=await encode(file.slice(i,i+chunk));
+   const secondData=paired?await encode(file.slice(i+chunk,i+2*chunk)):null;
+   const result=await academyRetryPart(async()=>{
+    if(paired)await send('stage',{upload,part,first:false,data:firstData});
+    return send('part',{upload,part,first:paired,data:paired?secondData:firstData});
+   });
+   if(typeof result.tag!=='string'||!result.tag)throw Error('El almacenamiento no confirmó el fragmento.');
+   tags.push(result.tag);
+   report(Math.min(99,Math.floor(100*Math.min(file.size,i+2*chunk)/file.size)));
+  }
+  try{await send('finish',{upload,tags})}catch(error){
+   const {data:saved}=await db.from('efa_lesson_files').select('id,size_bytes').eq('id',key).maybeSingle();
+   if(!saved||Number(saved.size_bytes)!==file.size)throw error;
+  }
+  report(100);
  }catch(e){await send('abort',{upload,part:tags.length+1}).catch(()=>{});throw e}
 }
 async function mountLessonPlayer(slot,file,id,editing){
