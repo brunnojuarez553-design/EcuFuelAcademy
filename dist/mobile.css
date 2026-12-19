@@ -438,3 +438,21 @@ body #ecu-library article span:last-child{line-height:1.35;font-family:inherit;f
   #academy-results .academy-course h3,body #shop-results .shop-product h3{font-size:16px}
   #academy-results .academy-course-media,body #shop-results .shop-product-media{aspect-ratio:16/9}
 }
+
+/* Featured product/course cards on the home page and basic catalog grids. */
+@media(max-width:600px){
+ body[data-page="inicio"] .section .grid:has(>.catalog-card),body #results.grid:has(>.catalog-card){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px;align-items:stretch}
+ body .grid>.catalog-card{min-width:0;max-width:100%;margin:0;border-radius:14px;overflow:hidden}
+ body .grid>.catalog-card .visual{height:auto;min-height:0;aspect-ratio:4/3;flex:none}
+ body .grid>.catalog-card .visual img{width:100%;height:100%;object-fit:cover;display:block}
+ body .grid>.catalog-card .card-body{display:flex;flex-direction:column;align-items:stretch;flex:1;gap:7px;min-width:0;padding:10px;overflow-wrap:normal;word-break:normal}
+ body .grid>.catalog-card .tag{font-size:10px;line-height:1.3;letter-spacing:.045em;margin:0;overflow-wrap:break-word}
+ body .grid>.catalog-card h3{font-size:15px;line-height:1.24;margin:0;letter-spacing:-.015em;overflow-wrap:break-word;word-break:normal}
+ body .grid>.catalog-card .catalog-card-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.4;font-size:12px;margin:0;overflow-wrap:break-word}
+ body .grid>.catalog-card .price{font-size:13px;line-height:1.25;letter-spacing:0;margin:auto 0 0;padding-top:4px;overflow-wrap:break-word;word-break:normal}
+ body .grid>.catalog-card .btn{margin:0!important;min-height:44px;width:100%;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.2;padding:7px 5px;white-space:normal;overflow-wrap:normal;word-break:normal}
+}
+@media(max-width:355px){
+ body[data-page="inicio"] .section .grid:has(>.catalog-card),body #results.grid:has(>.catalog-card){grid-template-columns:minmax(0,1fr)!important}
+ body .grid>.catalog-card .visual{aspect-ratio:16/9}
+}

@@ -31,7 +31,7 @@ const empty=t=>'<div class="empty">'+t+'</div>';
 const catalogCard=p=>{
  const safeImage=typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url);
  const visual=safeImage?'<div class="visual product"><img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy"></div>':'<div class="visual">'+icon(p.icon)+'</div>';
- return '<article class="card">'+visual+'<div class="card-body"><div class="tag">'+esc(p.cat)+'</div><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p><p class="price">'+(p.kind==='course'&&!(Number.isFinite(Number(p.price))&&Number(p.price)>0&&p.currency==='USD')?'Inscripciones próximamente':esc(p.currency||'USD')+' '+numberVe(p.price))+'</p><button class="btn secondary" onclick="detail(\''+p.id+'\')">Ver detalles</button></div></article>';
+ return '<article class="card catalog-card">'+visual+'<div class="card-body"><div class="tag">'+esc(p.cat)+'</div><h3>'+esc(p.name)+'</h3><p class="catalog-card-description">'+esc(p.desc)+'</p><p class="price">'+(p.kind==='course'&&!(Number.isFinite(Number(p.price))&&Number(p.price)>0&&p.currency==='USD')?'Inscripciones próximamente':esc(p.currency||'USD')+' '+numberVe(p.price))+'</p><button class="btn secondary" onclick="detail(\''+p.id+'\')">Ver detalles</button></div></article>';
 };
 function toast(t){document.querySelector('.toast')?.remove();const div=document.createElement('div');div.className='toast';div.textContent=t;document.body.append(div);setTimeout(()=>div.remove(),3500)}
 function update(){document.querySelector('#cartIcon').innerHTML=icon('cart')+'<span class="account-label">Ver carrito</span>'+(state.cart.length?' <span>'+state.cart.length+'</span>':'');document.querySelector('#userIcon').innerHTML=icon('user')}
