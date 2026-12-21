@@ -221,10 +221,10 @@ render();
   const cartKey = 'ecu-fuel-cart-v1';
   try { const saved=JSON.parse(localStorage.getItem(cartKey)||'[]'); if(Array.isArray(saved))state.cart=saved.filter(x=>typeof x==='string').slice(0,200); } catch {}
   const persist = () => { try {localStorage.setItem(cartKey,JSON.stringify(state.cart))} catch {} };
-  const quoteOnly=p=>p.price==null||p.price===''||!Number.isFinite(Number(p.price))||(paypalDigital(p)&&Number(p.price)<=0);
+  const quoteOnly=p=>p.price==null||p.price===''||!Number.isFinite(Number(p.price));
   const price = (p,n=1) => quoteOnly(p)?'Consultar precio': esc(p.currency||'USD')+' '+numberVe(Number(p.price)*n);
   const count = id => state.cart.filter(x=>x===id).length;
-  const courseLocked = p => p.kind==='course' && !(Number.isFinite(Number(p.price)) && Number(p.price)>0 && p.currency==='USD');
+  const courseLocked = p => p.kind==='course' && !selectableDigital(p);
   const available = p => !courseLocked(p)&&(p.kind!=='physical'||p.stock==null||Number(p.stock)>0);
   const canAdd = p => available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
   const status = p => courseLocked(p)?'Inscripciones próximamente':p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'Disponible':'Agotado';
@@ -259,7 +259,7 @@ render();
     const p=state.items.find(x=>x.id===id);if(!p)return;
     if(p.type!=='tienda')return previousDetail(id);
     const m=document.querySelector('#modal');m.classList.add('shop-modal');
-    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+(paypalEligible(p)?paypalBuyButton(p):action('Agregar para consultar','add',p.id,!canAdd(p)?'disabled':''))+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, me interesa comprar '+p.name+'. ¿Me pueden confirmar el precio y la disponibilidad?')+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
+    m.innerHTML='<button class="iconbtn close" aria-label="Cerrar" onclick="this.closest(\'dialog\').close()">✕</button><div class="shop-detail"><div class="shop-detail-media">'+picture(p)+'</div><div><div class="tag">'+esc(p.cat)+'</div><h2>'+esc(p.name)+'</h2><span class="shop-detail-status">'+esc(status(p))+'</span><p class="shop-detail-desc">'+esc(p.desc||'Consulta los detalles técnicos con nuestro equipo.')+'</p><p class="price">'+price(p)+'</p><div class="row">'+(selectableDigital(p)?paypalBuyButton(p):action('Agregar para consultar','add',p.id,!canAdd(p)?'disabled':''))+'<a class="btn secondary" href="'+whats+'?text='+encodeURIComponent('Hola, me interesa comprar '+p.name+'. ¿Me pueden confirmar el precio y la disponibilidad?')+'" target="_blank" rel="noopener">Consultar por WhatsApp</a></div><p class="muted">Confirma compatibilidad, disponibilidad y condiciones antes de comprar.</p></div></div>';m.showModal();
   };
   document.querySelector('#modal').addEventListener('close',()=>document.querySelector('#modal').classList.remove('shop-modal'));
   add=function(id){
@@ -275,7 +275,7 @@ render();
   }
   cart=function(){
     const rows=grouped(),online=rows.length>0&&rows.every(({p,qty})=>qty===1&&paypalEligible(p));
-    return heading('Tienda','Mi carrito',online?'Revisa tus artículos y continúa al pago seguro.':'Revisa tus artículos y coordina el pedido con nuestro equipo.')+section(rows.length?'<div class="shop-cart"><div class="shop-cart-list">'+rows.map(({id,p,qty})=>'<article class="shop-cart-item"><div class="shop-thumb">'+(p?picture(p):icon('tool'))+'</div><div class="shop-cart-name"><span class="tag">'+esc(p?.cat||'No disponible')+'</span><h3>'+esc(p?.name||'Producto no disponible')+'</h3><small>'+esc(p?status(p):'Quita este producto para continuar')+'</small></div><div class="shop-quantity"><button data-shop-action="minus" data-shop-id="'+esc(id)+'" aria-label="Reducir cantidad">−</button><b>'+qty+'</b><button data-shop-action="add" data-shop-id="'+esc(id)+'" aria-label="Aumentar cantidad" '+(!p||!canAdd(p)?'disabled':'')+'>+</button></div><div class="shop-cart-price">'+(p?price(p,qty):'—')+'<button data-shop-action="remove" data-shop-id="'+esc(id)+'">Quitar</button></div></article>').join('')+'</div><aside class="shop-summary"><div class="eyebrow">Resumen</div><h2>Tu selección</h2><p>'+state.cart.length+(state.cart.length===1?' artículo':' artículos')+'</p>'+(pendingPrice(rows)?'<p><strong>Total por confirmar</strong></p>':'')+totals(rows).map(([c,n])=>'<div class="shop-total"><span>Total '+esc(c)+'</span><strong>'+esc(c)+' '+numberVe(n)+'</strong></div>').join('')+(valid(rows)?(user?'<button class="btn" data-shop-action="ask">Solicitar cotización</button><p role="status" id="ask-result">Te responderemos en Mi cuenta · Mis compras.</p>':'<a href="#cuenta" class="btn">'+(online?'Inicia sesión para comprar':'Ingresa para solicitar una cotización')+'</a>')+'<a class="btn secondary" style="margin-top:12px" href="'+esc(quoteLink(rows))+'" target="_blank" rel="noopener">Consultar el pedido por WhatsApp</a>':'<p class="shop-cart-warning">Revisa los productos no disponibles antes de continuar.</p>')+'<p class="shop-summary-note">Los importes son referenciales. No se realiza ningún cobro ni se registra un pedido hasta confirmar las condiciones con el equipo.</p>'+btn('Seguir explorando','#tienda',true)+'</aside></div>':'<div class="shop-empty">'+icon('cart')+'<h3>Tu carrito está vacío</h3><p>Agrega los productos que te interesan desde el catálogo.</p>'+btn('Explorar tienda','#tienda')+'</div>');
+    return heading('Tienda','Mi carrito',online?'Revisa tus artículos y continúa al pago seguro.':'Revisa tus artículos y coordina el pedido con nuestro equipo.')+section(rows.length?'<div class="shop-cart"><div class="shop-cart-list">'+rows.map(({id,p,qty})=>'<article class="shop-cart-item"><div class="shop-thumb">'+(p?picture(p):icon('tool'))+'</div><div class="shop-cart-name"><span class="tag">'+esc(p?.cat||'No disponible')+'</span><h3>'+esc(p?.name||'Producto no disponible')+'</h3><small>'+esc(p?status(p):'Quita este producto para continuar')+'</small></div><div class="shop-quantity"><button data-shop-action="minus" data-shop-id="'+esc(id)+'" aria-label="Reducir cantidad">−</button><b>'+qty+'</b><button data-shop-action="add" data-shop-id="'+esc(id)+'" aria-label="Aumentar cantidad" '+(!p||!canAdd(p)?'disabled':'')+'>+</button></div><div class="shop-cart-price">'+(p?price(p,qty):'—')+'<button data-shop-action="remove" data-shop-id="'+esc(id)+'">Quitar</button></div></article>').join('')+'</div><aside class="shop-summary"><div class="eyebrow">Resumen</div><h2>Tu selección</h2><p>'+state.cart.length+(state.cart.length===1?' artículo':' artículos')+'</p>'+(pendingPrice(rows)?'<p><strong>Total por confirmar</strong></p>':'')+totals(rows).map(([c,n])=>'<div class="shop-total"><span>Total '+esc(c)+'</span><strong>'+esc(c)+' '+numberVe(n)+'</strong></div>').join('')+(valid(rows)?(user?'<button class="btn" data-shop-action="ask">Solicitar cotización</button><p role="status" id="ask-result">Te responderemos en Mi cuenta · Mis compras.</p>':'<a href="#cuenta" class="btn">'+(online?'Inicia sesión para comprar':'Ingresa para solicitar una cotización')+'</a>')+'<a class="btn secondary" style="margin-top:12px" href="'+esc(quoteLink(rows))+'" target="_blank" rel="noopener">Consultar el pedido por WhatsApp</a>':'<p class="shop-cart-warning">Revisa los productos no disponibles antes de continuar.</p>')+'<p class="shop-summary-note">'+(rows.some(({p})=>p&&p.price!=null&&Number(p.price)===0)?'Los artículos con precio USD 0,00 están pendientes de tarifa definitiva. Puedes solicitar confirmación; no se efectuará ningún cobro ni se concederá acceso automático.':'Los importes son referenciales. No se realiza ningún cobro ni se registra un pedido hasta confirmar las condiciones con el equipo.')+'</p>'+btn('Seguir explorando','#tienda',true)+'</aside></div>':'<div class="shop-empty">'+icon('cart')+'<h3>Tu carrito está vacío</h3><p>Agrega los productos que te interesan desde el catálogo.</p>'+btn('Explorar tienda','#tienda')+'</div>');
   };
   removeCart=function(i){state.cart.splice(i,1);persist();render()};
   document.addEventListener('input',e=>{if(e.target.id==='shop-query'){filters.q=e.target.value;updateResults()}});
@@ -296,7 +296,7 @@ render();
     if(b.disabled)return;
     if(name==='buy'){
       const p=state.items.find(x=>x.id===id);
-      if(!paypalEligible(p)){toast('Este artículo aún requiere confirmación de precio.');return}
+      if(!selectableDigital(p)){toast('Este artículo aún requiere confirmación de precio.');return}
       if(!count(id)){if(!canAdd(p))return;add(id)}
       const modal=document.querySelector('#modal');if(modal?.open)modal.close();
       if(location.hash==='#carrito')render();else location.hash='carrito';
@@ -421,8 +421,8 @@ render();
 (() => {
  const baseCatalogue=catalogue,baseDetail=detail,baseAccount=account;
  const duration=n=>n==null?'Duración por confirmar':Number(n)<60?Number(n)+' min':Math.floor(Number(n)/60)+' h '+(Number(n)%60?Number(n)%60+' min':'');
- const locked=p=>!(Number.isFinite(Number(p.price))&&Number(p.price)>0&&p.currency==='USD');
- const currency=p=>locked(p)?'Inscripciones próximamente':esc(p.currency||'USD')+' '+numberVe(p.price);
+ const locked=p=>!selectableDigital(p);
+ const currency=p=>p.price==null?'Precio por confirmar':esc(p.currency||'USD')+' '+numberVe(p.price);
  const pic=p=>p&&typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="academy-card-fallback">'+icon('academy')+'</div>';
  const courses=()=>state.items.filter(p=>p.type==='academia');
  let search='',cat='',courseData=[],metadataLoad=false,metaError=false,room=null,roomSeq=0;
@@ -868,9 +868,10 @@ render();
   }
 
   const serviceRoute='servicio-calibracion/';
+  const basePrice=service=>{const entry=servicePrices.find(x=>x.slug===slug(service));return entry?'USD '+numberVe(entry.usd):'Precio por confirmar'};
   function solutionPanel(){
     return '<section id="vehicle-solutions" style="margin-block:0 26px"><div class="heading"><div><h2>Soluciones de calibración</h2><p>Elige el servicio que necesitas.</p></div></div>'+
-      '<div class="shop-kinds">'+services.map(service=>'<a class="shop-kind" href="#'+serviceRoute+slug(service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><strong>'+esc(service)+'</strong></a>').join('')+'</div></section>';
+      '<div class="shop-kinds">'+services.map(service=>'<a class="shop-kind" href="#'+serviceRoute+slug(service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><span><strong>'+esc(service)+'</strong><small>Desde '+basePrice(service)+'</small></span></a>').join('')+'</div></section>';
   }
   function solutionDetail(){
     return '<div data-vehicle-solution-detail><div class="heading"><div><h2>Selecciona tu vehículo</h2><p>Elige una marca y un modelo para consultar las soluciones disponibles.</p></div></div>'+
@@ -887,7 +888,7 @@ render();
     if(!service)return heading('Calibraciones','Servicio no disponible','')+section(btn('Volver a Calibraciones','#calibraciones'));
     if(solution.service!==service)Object.assign(solution,{service,brand:'',model:'',engine:''});
     loadStageCatalog();
-    const banner=heading('Soluciones de calibración',service,'Consulta la disponibilidad o pide una solución personalizada.')
+    const banner=heading('Soluciones de calibración',service,'Precio base: '+basePrice(service)+' · Consulta la disponibilidad o pide una solución personalizada.')
       .replace('class="pagehead"','class="pagehead" data-service-banner style="--service-banner:url(assets/calibration-services/'+slug(service)+'.webp)"');
     return banner+
       section('<div class="row" style="margin-bottom:24px">'+btn('Volver a Calibraciones','#calibraciones',true)+'</div>'+solutionDetail());
@@ -975,7 +976,7 @@ render();
       item.kind==='calibration' && item.slug===productSlug && Number(item.price)>0);
     result.innerHTML='<div class="shop-empty"><h3>'+esc(service+' · '+brand+' '+model)+'</h3><p>'+esc(engine)+'</p>'+
       (matches.length?matches.map(item=>'<p>'+esc(item.name)+' · '+esc(item.currency||'USD')+' '+numberVe(Number(item.price))+'</p><button class="btn" type="button" data-shop-action="add" data-shop-id="'+esc(item.id)+'">Agregar al carrito</button>').join(''):
-       '<p>Esta combinación todavía no tiene una solución disponible en el catálogo.</p>')+
+       '<p>Precio base del servicio: '+basePrice(service)+'. El técnico confirmará el importe según tu vehículo.</p>')+
       '<button type="button" class="btn secondary" data-vehicle-request="'+esc(JSON.stringify({service,brand,model,engine}))+'">Solicitar solución a medida</button></div>';
   });
   const previous = catalogue;

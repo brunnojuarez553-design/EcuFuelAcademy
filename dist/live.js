@@ -5,10 +5,11 @@ let invitationAccessToken=(()=>{
 })();
 let settingInvitePassword=false;
 const db=window.supabase.createClient(ECU_CONFIG.url,ECU_CONFIG.key);
+let servicePrices=[];
 let authMode='login',authBusy=true,authError='',user=null,recovery=false,adminItems=[],catalogError='';
 const get=async(table,select='*')=>{const {data,error}=await db.from(table).select(select);if(error)throw error;return data||[]};
 function productView(p){return {...p,cat:p.categories?.name||({physical:'Equipos y herramientas',software:'Software',calibration:'Calibraciones',course:'Cursos'}[p.kind]),type:p.kind==='course'?'academia':p.kind==='calibration'?'calibraciones':'tienda',icon:p.kind==='course'?'academy':p.kind==='software'?'code':p.kind==='calibration'?'file':'tool',desc:p.description};}
-async function refreshCatalog(){try{const rows=await get('products','*,categories(name)');state.items=rows.filter(x=>x.active).map(productView);catalogError='';if(state.admin)adminItems=rows.map(productView)}catch(e){catalogError='No pudimos cargar el catálogo. Intenta nuevamente.'}render()}
+async function refreshCatalog(){try{const [rows,prices]=await Promise.all([get('products','*,categories(name)'),get('calibration_service_prices','slug,title,usd').catch(()=>null)]);if(prices)servicePrices=prices;state.items=rows.filter(x=>x.active).map(productView);catalogError='';if(state.admin)adminItems=rows.map(productView)}catch(e){catalogError='No pudimos cargar el catálogo. Intenta nuevamente.'}render()}
 async function syncUser(session){const current=session?.user?.id;user=session?.user||null;state.profile=null;state.admin=false;state.orders=[];state.requests=[];state.enrollments=[];adminItems=[];if(!user){authBusy=false;await refreshCatalog();return}authBusy=true;render();try{
 const [p,a,o,r,en]=await Promise.all([db.from('profiles').select('*').eq('id',current).maybeSingle(),db.from('admin_users').select('user_id').eq('user_id',current).maybeSingle(),db.from('orders').select('*,order_items(name_snapshot,quantity)').eq('user_id',current).order('created_at',{ascending:false}),db.from('technical_requests').select('*').eq('user_id',current).order('created_at',{ascending:false}),db.from('enrollments').select('*,courses(products(name))').eq('user_id',current)]);
 if(user?.id!==current)return;
