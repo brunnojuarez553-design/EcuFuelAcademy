@@ -37,3 +37,14 @@
 .efa-payment-gate .efa-pay-button{width:100%;margin:0;justify-content:center;white-space:normal;min-height:44px;background:#ffc439;color:#102952;border-color:#ffc439}
 .efa-payment-gate .efa-pay-button:disabled{background:#dce3e9;color:#5d6a78;border-color:#c5cfd8;opacity:1;cursor:not-allowed;box-shadow:none}
 .shop-summary .efa-payment-gate .efa-pay-button:disabled{background:#26394d;color:#aebdcb;border-color:#536476}
+
+/* Branded purchase CTA; card and checkout share the same PayPal mark. */
+.efa-catalog-actions,.shop-product-actions{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px;width:100%;margin-top:auto}
+.efa-catalog-actions>.btn,.shop-product-actions>.btn{width:100%;margin:0!important;min-height:44px;justify-content:center;white-space:normal}
+.btn.efa-buy-button,.efa-payment-gate .efa-paypal-branded{display:flex!important;flex-wrap:nowrap;align-items:center;justify-content:center;gap:10px;min-width:0;min-height:46px;padding:10px 14px;border:1px solid #ffc439;border-radius:9px;background:#ffc439!important;color:#142c53!important;font-size:14px;font-weight:800;line-height:1.2;box-shadow:0 3px 9px #111b2612;transition:background .18s,transform .18s}
+.btn.efa-buy-button:not(:disabled):hover,.efa-payment-gate .efa-paypal-branded:not(:disabled):hover{background:#f5b92c!important;border-color:#f5b92c;transform:translateY(-1px)}
+.btn.efa-buy-button:focus-visible,.efa-payment-gate .efa-paypal-branded:focus-visible{outline:2px solid #0070ba;outline-offset:3px}
+.efa-paypal-logo{display:block!important;object-fit:contain;width:87px!important;height:auto!important;max-width:48%;flex:none}
+.btn.efa-buy-button:disabled{opacity:.65!important;cursor:not-allowed;box-shadow:none;transform:none}
+.efa-payment-gate .efa-paypal-branded:disabled{background:#dce3e9!important;border-color:#c5cfd8;color:#5d6a78!important;opacity:.8}
+@media(max-width:450px){.btn.efa-buy-button,.efa-payment-gate .efa-paypal-branded{gap:7px;min-height:44px;font-size:13px;padding-inline:9px}.efa-paypal-logo{width:76px!important;max-width:47%}}

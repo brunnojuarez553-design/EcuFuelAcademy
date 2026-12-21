@@ -28,10 +28,14 @@ const notice=t=>'<div class="notice">'+t+'</div>';
 const field=(label,name,type='text',required=true)=>'<label class="field">'+label+'<input type="'+type+'" name="'+name+'" '+(required?'required':'')+'></label>';
 const textarea=(label,name)=>'<label class="field">'+label+'<textarea name="'+name+'" rows="4" required></textarea></label>';
 const empty=t=>'<div class="empty">'+t+'</div>';
+const paypalDigital=p=>Boolean(p&&['software','course','calibration'].includes(p.kind));
+const paypalEligible=p=>paypalDigital(p)&&p.currency==='USD'&&Number.isFinite(Number(p.price))&&Number(p.price)>0;
+const paypalLogoMarkup='<img class="efa-paypal-logo" src="https://www.paypalobjects.com/webstatic/en_US/i/buttons/PP_logo_h_100x26.png" width="100" height="26" alt="PayPal" decoding="async">';
+const paypalBuyButton=p=>'<button type="button" class="btn efa-buy-button" data-shop-action="buy" data-shop-id="'+esc(p.id)+'" aria-label="'+esc('Comprar '+p.name+' con PayPal')+'" '+(paypalEligible(p)?'':'disabled title="Precio o moneda pendiente de confirmación"')+'><span>Comprar</span>'+paypalLogoMarkup+'</button>';
 const catalogCard=p=>{
  const safeImage=typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url);
  const visual=safeImage?'<div class="visual product"><img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy"></div>':'<div class="visual">'+icon(p.icon)+'</div>';
- return '<article class="card catalog-card">'+visual+'<div class="card-body"><div class="tag">'+esc(p.cat)+'</div><h3>'+esc(p.name)+'</h3><p class="catalog-card-description">'+esc(p.desc)+'</p><p class="price">'+(p.kind==='course'&&!(Number.isFinite(Number(p.price))&&Number(p.price)>0&&p.currency==='USD')?'Inscripciones próximamente':esc(p.currency||'USD')+' '+numberVe(p.price))+'</p><button class="btn secondary" onclick="detail(\''+p.id+'\')">Ver detalles</button></div></article>';
+ return '<article class="card catalog-card">'+visual+'<div class="card-body"><div class="tag">'+esc(p.cat)+'</div><h3>'+esc(p.name)+'</h3><p class="catalog-card-description">'+esc(p.desc)+'</p><p class="price">'+(p.kind==='course'&&!paypalEligible(p)?'Inscripciones próximamente':paypalDigital(p)&&!(Number(p.price)>0)?'Precio por confirmar':esc(p.currency||'USD')+' '+numberVe(p.price))+'</p><div class="efa-catalog-actions">'+(paypalDigital(p)&&(p.kind!=='course'||paypalEligible(p))&&location.hash!=='#admin'?paypalBuyButton(p):'')+'<button class="btn secondary" onclick="detail(\''+p.id+'\')">Ver detalles</button></div></div></article>';
 };
 function toast(t){document.querySelector('.toast')?.remove();const div=document.createElement('div');div.className='toast';div.textContent=t;document.body.append(div);setTimeout(()=>div.remove(),3500)}
 function update(){document.querySelector('#cartIcon').innerHTML=icon('cart')+'<span class="account-label">Ver carrito</span>'+(state.cart.length?' <span>'+state.cart.length+'</span>':'');document.querySelector('#userIcon').innerHTML=icon('user')}

@@ -77,7 +77,7 @@ function paymentGate(label,available,create){
  const caption=document.createElement('label');caption.htmlFor=input.id;caption.textContent='He leído y acepto los ';
  const terms=document.createElement('a');terms.href='/#terminos';terms.target='_blank';terms.rel='noopener noreferrer';terms.textContent='Términos y condiciones';terms.setAttribute('aria-label','Términos y condiciones (se abre en otra pestaña)');
  copy.append(caption,terms);line.append(input,copy);
- const pay=document.createElement('button');pay.type='button';pay.className='btn efa-pay-button';pay.textContent=available?label:'Pago no disponible por el momento';pay.disabled=true;
+ const pay=document.createElement('button');pay.type='button';pay.className='btn efa-pay-button';if(available&&label==='Pagar con PayPal'){pay.innerHTML='<span>Pagar con</span>'+paypalLogoMarkup;pay.classList.add('efa-paypal-branded');pay.setAttribute('aria-label','Pagar con PayPal')}else pay.textContent=available?label:'Pago no disponible por el momento';pay.disabled=true;
  let busy=false;const sync=()=>{pay.disabled=!available||!input.checked||busy};
  input.addEventListener('change',sync);
  pay.onclick=async()=>{if(!available||!input.checked||busy)return;busy=true;input.disabled=true;sync();try{const order=await create({termsAccepted:true,termsVersion:'2026-12-19-v1'});location.assign(order.url)}catch(e){toast(e.message);busy=false;input.disabled=false;sync()}};
