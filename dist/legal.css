@@ -48,3 +48,11 @@
 .btn.efa-buy-button:disabled{opacity:.65!important;cursor:not-allowed;box-shadow:none;transform:none}
 .efa-payment-gate .efa-paypal-branded:disabled{background:#dce3e9!important;border-color:#c5cfd8;color:#5d6a78!important;opacity:.8}
 @media(max-width:450px){.btn.efa-buy-button,.efa-payment-gate .efa-paypal-branded{gap:7px;min-height:44px;font-size:13px;padding-inline:9px}.efa-paypal-logo{width:76px!important;max-width:47%}}
+
+/* Required calibration identifiers shown safely in the customer's and technician's request. */
+.tech-identifiers{margin:18px 0;padding:15px;border:1px solid #71849a55;border-radius:10px}
+.tech-identifiers h3{margin:0 0 12px}
+.tech-identifiers dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin:0}
+.tech-identifiers dl>div{min-width:0}
+.tech-identifiers dt{font-size:12px;opacity:.82;margin-bottom:4px}
+.tech-identifiers dd{margin:0;font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}

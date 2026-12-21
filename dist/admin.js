@@ -169,7 +169,7 @@ function jobList(){
  const vehicle=r=>[r.vehicle_make,r.vehicle_model,r.vehicle_year].filter(Boolean).join(' ');
  const rows=adminRequests.filter(r=>{
   if(inboxState==='open'?['delivered','cancelled'].includes(r.status):inboxState&&r.status!==inboxState)return false;
-  const index=clean(['#'+r.id,client(r),vehicle(r),r.engine,r.ecu,r.description,statuses[r.status]].join(' '));
+  const index=clean(['#'+r.id,client(r),vehicle(r),r.engine,r.ecu,r.calibration_number,r.hardware_number,r.read_tool,r.description,statuses[r.status]].join(' '));
   return words.every(w=>index.includes(w));
  }).sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
  const pages=Math.ceil(rows.length/12);
