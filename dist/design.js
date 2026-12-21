@@ -763,10 +763,13 @@ render();
     const points=peak=>powerShape.map((fraction,i)=>x(i/(powerShape.length-1))+','+y(peak*fraction));
     const stock=points(original), stage=points(tuned);
     const sourceName=new URL(source).hostname.replace(/^www\./,'');
-    return '<div class="stage-metrics"><div><small>Original</small><strong>'+n(original)+' '+unit+'</strong></div>'+
+    return '<div class="stage-chart" data-stage-chart data-stage-mode="gain" data-stage-stock="'+esc(n(original)+' '+unit)+'" data-stage-tuned="'+esc(n(tuned)+' '+unit)+'" data-stage-gain="'+esc('+'+n(increase)+' '+unit+' · +'+n(percentage)+' %')+'"><div class="stage-metrics"><div><small>Original</small><strong>'+n(original)+' '+unit+'</strong></div>'+
       '<div><small>Con Stage 1</small><strong>'+n(tuned)+' '+unit+'</strong></div>'+
       '<div class="stage-gain"><small>Ganancia de potencia pico</small><strong>+'+n(increase)+' '+unit+' · +'+n(percentage)+' %</strong></div></div>'+
-      '<div class="stage-legend"><span class="stage-key-original">Original</span><span class="stage-key-tuned">Stage 1</span><span class="stage-key-gain">Ganancia modelada</span></div>'+
+      '<div class="stage-legend" role="group" aria-label="Curvas de potencia">'+
+      '<button type="button" class="stage-key-original" data-stage-view="original" aria-pressed="false"><span aria-hidden="true"></span>Original</button>'+
+      '<button type="button" class="stage-key-tuned" data-stage-view="tuned" aria-pressed="false"><span aria-hidden="true"></span>Stage 1</button>'+
+      '<button type="button" class="stage-key-gain" data-stage-view="gain" aria-pressed="true"><span aria-hidden="true"></span>Ganancia modelada</button></div>'+
       '<svg viewBox="0 0 390 219" role="img" aria-label="'+esc('Potencia pico de '+n(original)+' a '+n(tuned)+' '+unit+'; ganancia de '+n(percentage)+' por ciento.')+'">'+
       '<text x="54" y="15">Potencia ('+unit+')</text>'+
       [0,.25,.5,.75,1].map(step=>'<line class="stage-gridline" x1="54" x2="366" y1="'+y(step*maxPower)+'" y2="'+y(step*maxPower)+'"/>'+
@@ -776,8 +779,42 @@ render();
       '<polygon class="stage-band" points="'+[...stock,...stage.slice().reverse()].join(' ')+'"/>'+
       '<polyline class="stage-curve stage-original" pathLength="1" points="'+stock.join(' ')+'"/>'+
       '<polyline class="stage-curve" pathLength="1" points="'+stage.join(' ')+'"/></svg>'+
-      '<p class="stage-source">Picos de potencia publicados por el preparador. Curvas ilustrativas sobre un régimen relativo. <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.</p>';
+      '<p class="stage-source">Picos de potencia publicados por el preparador. Curvas ilustrativas sobre un régimen relativo. <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Fuente: '+esc(sourceName)+'</a>.</p></div>';
   }
+  // Animate when the comparison becomes visible; replay on mode or engine changes.
+  let observedStageChart=null;
+  function replayStageChart(chart){
+    chart.removeAttribute('data-stage-running');
+    void chart.offsetWidth;
+    chart.setAttribute('data-stage-running','true');
+  }
+  const stageObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){
+      stageObserver.unobserve(entry.target);
+      if(entry.target.isConnected)replayStageChart(entry.target);
+    }
+  },{threshold:.12}):null;
+  function watchStageChart(){
+    const chart=app.querySelector('[data-stage-chart]');
+    if(chart===observedStageChart)return;
+    if(observedStageChart)stageObserver?.unobserve(observedStageChart);
+    observedStageChart=chart;
+    if(chart){if(stageObserver)stageObserver.observe(chart);else replayStageChart(chart)}
+  }
+  app.addEventListener('click',event=>{
+    const button=event.target.closest('[data-stage-view]');
+    const chart=button?.closest('[data-stage-chart]');
+    if(!chart)return;
+    const mode=button.dataset.stageView;
+    if(!['original','tuned','gain'].includes(mode))return;
+    chart.dataset.stageMode=mode;
+    chart.querySelectorAll('[data-stage-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    chart.querySelector('svg').setAttribute('aria-label',mode==='original'?'Curva original: '+chart.dataset.stageStock:mode==='tuned'?'Curva Stage 1: '+chart.dataset.stageTuned:'Comparación original '+chart.dataset.stageStock+' y Stage 1 '+chart.dataset.stageTuned+'. Ganancia modelada: '+chart.dataset.stageGain);
+    stageObserver?.unobserve(chart);
+    replayStageChart(chart);
+  });
+  new MutationObserver(watchStageChart).observe(app,{childList:true,subtree:true});
+  watchStageChart();
   const matchingStageReferences=()=>stageReferences.filter(([brand,model])=>brand===solution.brand && model===solution.model);
   function selectedEngineIndex(references){
     return solution.engine||(references.length===1?'0':'');
@@ -945,21 +982,31 @@ render();
     .stage-metrics small,.stage-metrics strong{display:block}
     .stage-metrics strong{font-size:clamp(16px,2.4vw,23px)}
     .stage-gain strong,.stage-key-gain{color:#66e4a7}
-    .stage-legend{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:20px;font-size:14px}
-    .stage-key-tuned{color:var(--orange)}
-    .stage-key-original{color:#b9c9df}
-    .stage-band{fill:#4ad891;fill-opacity:.28;animation:stage-point 750ms ease-out both}
+    .stage-legend{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 12px;font-size:14px}
+    .stage-legend button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:9px 15px;border:1px solid #405267;border-radius:8px;background:#142536;color:#b9c9df;font:inherit;font-weight:650;cursor:pointer;transition:background .18s,border-color .18s,box-shadow .18s;white-space:normal}
+    .stage-legend button span{width:19px;height:3px;border-radius:8px;background:currentColor;flex:none}
+    .stage-legend .stage-key-tuned{color:#ff954e}
+    .stage-legend .stage-key-gain{color:#66e4a7}
+    .stage-legend button:hover{background:#22374e}
+    .stage-legend button[aria-pressed="true"]{background:#22374e;border-color:currentColor;box-shadow:inset 0 -2px 0 currentColor}
+    .stage-legend button:focus-visible{outline:2px solid #f8faff;outline-offset:3px}
+    .stage-chart[data-stage-mode="original"] :is(.stage-band,.stage-curve:not(.stage-original)),.stage-chart[data-stage-mode="tuned"] :is(.stage-band,.stage-original){display:none}
+    .stage-band{fill:#4ad891;fill-opacity:.42}
+    .stage-chart[data-stage-running="true"][data-stage-mode="gain"] .stage-band{animation:stage-point 1.15s ease-out both}
+    .stage-chart[data-stage-running="true"] .stage-curve{animation:stage-draw 1s cubic-bezier(.16,.78,.36,1) both}
+    .stage-chart[data-stage-running="true"][data-stage-mode="gain"] .stage-curve:not(.stage-original){animation-delay:.12s}
+    @media(max-width:480px){.stage-legend{gap:6px}.stage-legend button{flex:1 1 auto;padding:8px 10px;min-height:44px;font-size:12px}.stage-legend button span{width:13px}.stage-simulator svg text{font-size:12px}}
     .stage-simulator .stage-original{stroke:#b9c9df}
     .stage-source a,.stage-simulator a.stage-source{color:#ffd097;text-decoration:underline}
     @media(prefers-reduced-motion:reduce){.stage-simulator .stage-band{animation:none}}
     .stage-gridline{stroke:#35475b}
     .stage-axis{fill:none;stroke:var(--steel)}
-    .stage-curve{fill:none;stroke:var(--orange);stroke-width:3;stroke-linecap:round;stroke-dasharray:1;animation:stage-draw 750ms ease-out both}
+    .stage-curve{fill:none;stroke:var(--orange);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
     .stage-simulator circle{fill:var(--white)}
     .stage-simulator .stage-target{fill:var(--orange);animation:stage-point 750ms ease-out both}
     @keyframes stage-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
     @keyframes stage-point{0%,70%{opacity:0}to{opacity:1}}
-    @media(prefers-reduced-motion:reduce){.stage-curve,.stage-simulator .stage-target{animation:none}}
+    @media(prefers-reduced-motion:reduce){.stage-chart[data-stage-running="true"] .stage-curve,.stage-chart[data-stage-running="true"][data-stage-mode="gain"] .stage-band,.stage-simulator .stage-target{animation:none!important}}
     #stock-catalog .stock-nav{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block:14px}
     #stock-catalog .stock-nav button{background:none;border:0;padding:4px 0;color:inherit;text-decoration:underline;cursor:pointer}
     #stock-catalog .stock-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:16px}
