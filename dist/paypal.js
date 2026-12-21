@@ -12,7 +12,7 @@ async function setup(root){
  <p>Para software, cursos y calibraciones con precio en USD. Los trabajos a medida requieren entrega del técnico. Las pruebas no generan pedidos reales.</p>
  <p>En PayPal Developer, crea una aplicación y registra este webhook para CHECKOUT.ORDER.APPROVED, PAYMENT.CAPTURE.COMPLETED, PAYMENT.CAPTURE.REFUNDED y PAYMENT.CAPTURE.REVERSED.</p>
  <code style="overflow-wrap:anywhere">https://ecufuelacademy.com/api/paypal?action=webhook</code>
- <form hidden autocomplete="off"><label class="field">Entorno<select name="mode"><option value="sandbox">Pruebas (Sandbox)</option><option value="live">Producción</option></select></label>
+ <p><button type="button" class="btn secondary" data-pp-check>Verificar conexión</button></p><form hidden autocomplete="off"><label class="field">Entorno<select name="mode"><option value="sandbox">Pruebas (Sandbox)</option><option value="live">Producción</option></select></label>
  <label class="field">ID de cliente (Client ID)<input name="client" required></label>
  <label class="field">Clave secreta (Secret)<input type="password" autocomplete="new-password" name="secret" required></label>
  <label class="field">ID del comercio (Merchant ID)<input name="merchant" required></label>
@@ -23,9 +23,10 @@ async function setup(root){
  const f=el.querySelector('form'),status=el.querySelector('span'),msg=el.querySelector('p[role]');
  f.elements.mode.onchange=()=>f.elements.confirm.parentElement.hidden=f.elements.mode.value!=='live';
  async function run(action,data){
- try{const j=await call(action,data);status.textContent=labels[j.mode];f.hidden=false;msg.textContent=action==='save'?'Configuración actualizada.':'';f.reset();f.elements.mode.onchange()}
+ try{const j=await call(action,data);status.textContent=labels[j.mode];f.hidden=Boolean(j.managed);msg.textContent=j.managed?(j.reason||'Credenciales administradas de forma segura desde Vercel. Conexión y webhook verificados.'):(action==='save'?'Configuración actualizada.':'');f.reset();f.elements.mode.onchange()}
  catch(e){msg.textContent=e.message;if(action==='status')status.textContent='Configuración pendiente'}
  }
+ el.querySelector('[data-pp-check]').onclick=()=>run('status');
  f.onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(f));f.elements.secret.value='';run('save',data)};
  f.querySelector('[type=button]').onclick=()=>{if(confirm('¿Desconectar PayPal y borrar las credenciales guardadas?'))run('save',{mode:'off'})};
  await run('status');
