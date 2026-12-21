@@ -68,16 +68,32 @@ async function deliver(box){
  row.append(title,info,btn,feedback);box.append(row);
  }
 }
+let acceptSeq=0;
+function paymentGate(label,available,create){
+ const group=document.createElement('div');group.className='efa-payment-gate';
+ const line=document.createElement('div');line.className='efa-terms-line';
+ const input=document.createElement('input');input.type='checkbox';input.id='efa-terms-'+(++acceptSeq);input.setAttribute('aria-required','true');
+ const copy=document.createElement('div');
+ const caption=document.createElement('label');caption.htmlFor=input.id;caption.textContent='He leído y acepto los ';
+ const terms=document.createElement('a');terms.href='/#terminos';terms.target='_blank';terms.rel='noopener noreferrer';terms.textContent='Términos y condiciones';terms.setAttribute('aria-label','Términos y condiciones (se abre en otra pestaña)');
+ copy.append(caption,terms);line.append(input,copy);
+ const pay=document.createElement('button');pay.type='button';pay.className='btn efa-pay-button';pay.textContent=available?label:'Pago no disponible por el momento';pay.disabled=true;
+ let busy=false;const sync=()=>{pay.disabled=!available||!input.checked||busy};
+ input.addEventListener('change',sync);
+ pay.onclick=async()=>{if(!available||!input.checked||busy)return;busy=true;input.disabled=true;sync();try{const order=await create({termsAccepted:true,termsVersion:'2026-12-19-v1'});location.assign(order.url)}catch(e){toast(e.message);busy=false;input.disabled=false;sync()}};
+ group.append(line,pay);return group;
+}
 async function tickets(buttons){
  const owner=user?.id;
  const [cfg,paid]=await Promise.all([call('status').catch(()=>null),db.rpc('efa_settled_tickets')]);
- if(!cfg||cfg.mode==='off'||paid.error||owner!==user?.id)return;
+ if(paid.error||!Array.isArray(paid.data)||owner!==user?.id)return;
+ const available=Boolean(cfg&&['live','sandbox'].includes(cfg.mode));
  for(const b of buttons){
  const ticket=b.dataset.techId,r=state.requests.find(x=>x.id===ticket);
  if(!r||!['accepted','processing','delivered'].includes(r.status)||r.quote_currency!=='USD'||!(Number(r.quote_amount)>0)||paid.data.includes(ticket))continue;
- const pay=document.createElement('button');pay.className='btn';pay.textContent=cfg.mode==='sandbox'?'Probar PayPal':'Pagar con PayPal';
- pay.onclick=async()=>{pay.disabled=true;try{const o=await call('create',{ticket,ids:[ticket],total:Number(r.quote_amount)});location.assign(o.url)}catch(e){toast(e.message);pay.disabled=false}};
- b.before(pay);
+ if(!b.isConnected)continue;
+ const gate=paymentGate(cfg?.mode==='sandbox'?'Probar PayPal':'Pagar con PayPal',available,consent=>call('create',{ticket,ids:[ticket],total:Number(r.quote_amount),...consent}));
+ (b.closest('.tech-request-bottom')||b).after(gate);
  }
 }
 async function mount(){
@@ -97,12 +113,11 @@ async function mount(){
  if(!items.length||items.some(p=>!['software','course','calibration'].includes(p?.kind)||Number(p.price)<=0||!Number.isFinite(Number(p.price))||p.currency!=='USD'))return;
  const total=items.reduce((n,p)=>n+Math.round(Number(p.price)*100),0)/100;
  const j=await call('status').catch(()=>null);
- if(!j||j.mode==='off')return;
- const btn=document.createElement('button');btn.className='btn';btn.style.cssText='background:#ffc439;color:#102952;margin-bottom:12px;width:100%';
- btn.textContent=j.mode==='sandbox'?'Probar PayPal · Sin cobro':'Pagar con PayPal';
- panel.querySelector('[data-shop-action=ask]').before(btn);
- panel.querySelector('.shop-summary-note').textContent='Confirma el importe en PayPal. Encontrarás tus compras en Descargas o Mis cursos.';
- btn.onclick=async()=>{btn.disabled=true;try{const order=await call('create',{ids,total});location.assign(order.url)}catch(e){toast(e.message);btn.disabled=false}};
+ if(!panel.isConnected)return;
+ const available=Boolean(j&&['live','sandbox'].includes(j.mode));
+ const gate=paymentGate(j?.mode==='sandbox'?'Probar PayPal · Sin cobro':'Pagar con PayPal',available,consent=>call('create',{ids,total,...consent}));
+ panel.querySelector('[data-shop-action=ask]').before(gate);
+ if(available)panel.querySelector('.shop-summary-note').textContent='Confirma el importe en PayPal. Encontrarás tus compras en Descargas o Mis cursos.';
 }
 new MutationObserver(mount).observe(document.getElementById('app'),{childList:true,subtree:true});mount();
 const params=new URLSearchParams(location.search);

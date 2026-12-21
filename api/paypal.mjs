@@ -2,6 +2,7 @@ export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
  const {action}=req.query;
  if(req.method!=='POST'||!['status','save','create','finish','webhook'].includes(action))return res.status(405).end();
+ if(action==='create'&&(req.body?.termsAccepted!==true||req.body?.termsVersion!=='2026-12-19-v1'))return res.status(400).json({error:'Debes aceptar los Términos y condiciones antes de pagar.'});
  const key=process.env.ECU_PAYPAL_KEY;
  if(!key)return res.status(503).json({error:'Falta configurar el servidor de pagos.'});
  const headers={'content-type':'application/json','x-efa-key':key,'x-efa-config-source':'vercel'};
