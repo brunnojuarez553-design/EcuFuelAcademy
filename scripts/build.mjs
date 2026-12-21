@@ -21,25 +21,9 @@ writeFileSync(new URL('../dist/config.js', import.meta.url), 'window.ECU_CONFIG=
    console.log('[PayPal readiness] Live OAuth verified.');
    const result=await fetch(host+'/v1/notifications/webhooks/'+encodeURIComponent(webhook.trim()),{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000),redirect:'error'});
    if(!result.ok)return console.warn('[PayPal readiness] Webhook lookup failed (HTTP '+result.status+').');
-   let hook=await result.json();
-   const expected='https://ecufuelacademy.com/api/paypal?action=webhook';
+   const hook=await result.json();
+   if(hook.url!=='https://ecufuelacademy.com/api/paypal?action=webhook')return console.warn('[PayPal readiness] Webhook destination does not match ECU Fuel Academy.');
    const required=['CHECKOUT.ORDER.APPROVED','PAYMENT.CAPTURE.COMPLETED','PAYMENT.CAPTURE.REFUNDED','PAYMENT.CAPTURE.REVERSED'];
-   const previous=new URL(hook.url);
-   if(!['ecufuelacademy.com','www.ecufuelacademy.com','ecu-fuel-academy.vercel.app'].includes(previous.hostname))return console.warn('[PayPal readiness] Webhook points outside the known ECU Fuel domains; no changes made.');
-   const initialEvents=Array.isArray(hook.event_types)?hook.event_types.map(e=>e.name).filter(n=>typeof n==='string'):[];
-   const missingInitial=required.filter(name=>!initialEvents.includes(name)&&!initialEvents.includes('*'));
-   const changes=[];
-   if(hook.url!==expected)changes.push({op:'replace',path:'/url',value:expected});
-   if(missingInitial.length)changes.push({op:'replace',path:'/event_types',value:[...new Set([...initialEvents,...missingInitial])].map(name=>({name}))});
-   if(changes.length){
-    const repaired=await fetch(host+'/v1/notifications/webhooks/'+encodeURIComponent(webhook.trim()),{method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(changes),signal:AbortSignal.timeout(10000),redirect:'error'});
-    if(!repaired.ok)return console.warn('[PayPal readiness] ECU Fuel webhook repair rejected (HTTP '+repaired.status+').');
-    const reread=await fetch(host+'/v1/notifications/webhooks/'+encodeURIComponent(webhook.trim()),{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000),redirect:'error'});
-    if(!reread.ok)return console.warn('[PayPal readiness] Webhook repair completed but could not re-read.');
-    hook=await reread.json();
-    console.log('[PayPal readiness] Corrected ECU Fuel webhook configuration without removing existing event subscriptions.');
-   }
-   if(hook.url!==expected)return console.warn('[PayPal readiness] Webhook destination does not match ECU Fuel Academy.');
    const events=Array.isArray(hook.event_types)?hook.event_types.map(e=>e.name):[];
    const missing=required.filter(name=>!events.includes(name)&&!events.includes('*'));
    if(missing.length)return console.warn('[PayPal readiness] Missing webhook events: '+missing.join(', '));
