@@ -363,32 +363,37 @@ async function academyRetryPart(fn,wait=ms=>new Promise(resolve=>setTimeout(reso
  }
 }
 
+// Control messages travel through our API; the file bytes go only to private R2.
+async function directR2Transfer(send,file,report){
+ const {session,key,partBytes}=await send('direct-start',{name:file.name,size:file.size});
+ if(!session||!key||!Number.isInteger(partBytes)||partBytes<5242880)throw Error('No se pudo iniciar la carga directa.');
+ const tags=[];
+ try{
+  for(let i=0;i<file.size;i+=partBytes){
+   const part=tags.length+1;
+   const tag=await academyRetryPart(async()=>{
+    const {url}=await send('direct-part',{session,part});
+    const destination=new URL(url);
+    if(destination.protocol!=='https:'||!destination.hostname.endsWith('.r2.cloudflarestorage.com')||destination.username||destination.password)throw Error('Destino de almacenamiento inválido.');
+    const response=await fetch(destination.href,{method:'PUT',body:file.slice(i,i+partBytes),credentials:'omit',redirect:'error'});
+    if(!response.ok){const error=Error('No se pudo transferir el fragmento directamente a R2.');error.status=response.status;throw error}
+    const etag=response.headers.get('ETag');
+    if(!etag)throw Error('R2 no confirmó el fragmento. Verifica la configuración CORS de almacenamiento.');
+    return etag;
+   });
+   tags.push(tag);
+   report(Math.min(99,Math.floor(100*Math.min(file.size,i+partBytes)/file.size)));
+  }
+  const result=await academyRetryPart(()=>send('direct-finish',{session,tags}));
+  if(result.bytes!==file.size||result.key!==key)throw Error('El almacenamiento no confirmó el tamaño del archivo.');
+  report(100);return result;
+ }catch(e){await send('direct-abort',{session}).catch(()=>{});throw e}
+}
 async function uploadLesson(id,file,kind,report){
  if(!file?.size||file.size>5368709120||file.name.length>160)throw Error('Usa archivos de hasta 5 GB y nombres de hasta 160 caracteres.');
  if(kind==='video'&&(!/\.mp4$/i.test(file.name)||await file.slice(4,8).text()!=='ftyp'))throw Error('Selecciona un video MP4 válido.');
- const key=crypto.randomUUID(),chunk=3145728,tags=[];
- const send=async(action,extra={})=>(await academyFile(action,id,{key,kind,name:file.name,size:file.size,...extra})).json();
- const encode=slice=>new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('No se pudo leer el archivo.'));r.readAsDataURL(slice)});
- const {id:upload}=await send('start');
- try{
-  for(let i=0;i<file.size;i+=2*chunk){
-   const part=tags.length+1,paired=i+chunk<file.size;
-   const firstData=await encode(file.slice(i,i+chunk));
-   const secondData=paired?await encode(file.slice(i+chunk,i+2*chunk)):null;
-   const result=await academyRetryPart(async()=>{
-    if(paired)await send('stage',{upload,part,first:false,data:firstData});
-    return send('part',{upload,part,first:paired,data:paired?secondData:firstData});
-   });
-   if(typeof result.tag!=='string'||!result.tag)throw Error('El almacenamiento no confirmó el fragmento.');
-   tags.push(result.tag);
-   report(Math.min(99,Math.floor(100*Math.min(file.size,i+2*chunk)/file.size)));
-  }
-  try{await send('finish',{upload,tags})}catch(error){
-   const {data:saved}=await db.from('efa_lesson_files').select('id,size_bytes').eq('id',key).maybeSingle();
-   if(!saved||Number(saved.size_bytes)!==file.size)throw error;
-  }
-  report(100);
- }catch(e){await send('abort',{upload,part:tags.length+1}).catch(()=>{});throw e}
+ const send=async(action,extra={})=>(await academyFile(action,id,{kind,...extra})).json();
+ return directR2Transfer(send,file,report);
 }
 async function mountLessonPlayer(slot,file,id,editing){
  const owner=user?.id;
@@ -633,29 +638,19 @@ async function catalogAssets(pid){
  try{
  for(const file of files){
  if(!file.size||file.size>1073741824||file.name.length>200)throw catalogErrorMsg('Revisa el tamaño o nombre del archivo.');
- const key=crypto.randomUUID();
  async function call(action,args={}){
  const token=(await db.auth.getSession()).data.session?.access_token;
- const r=await fetch('/api/catalog-files',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({pid,key,action,...args})});
- if(!r.ok)throw Error();return r.json()
+ if(!token)throw Error('Ingresa de nuevo a tu cuenta.');
+ const r=await fetch('/api/catalog-files',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({pid,action,...args})});
+ if(!r.ok){const e=Error('No se pudo procesar el archivo (HTTP '+r.status+').');e.status=r.status;throw e}return r.json()
  }
- const {id:upload}=await call('start'),tags=[],chunk=3145728;
- try{
- for(let i=0;i<file.size;i+=chunk){
- const first=i%(chunk*2)!==0,stage=!first&&i+chunk<file.size;
  info.textContent='Subiendo '+file.name+' · '+(n+1)+' de '+files.length;
- const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(file.slice(i,i+chunk))});
- const part=await call(stage?'stage':'part',{upload,first,part:tags.length+1,data});
- if(!stage)tags.push(part.tag);
- bar.value=Math.min(100,100*(i+chunk)/file.size)
- }
- const result=await call('finish',{upload,tags});
- if(result.bytes!==file.size)throw Error();
+ bar.value=0;
+ const result=await directR2Transfer(call,file,percent=>bar.value=percent);
  await refresh({path:result.path,bytes:result.bytes,filename:file.name});n++
- }catch(err){await call('abort',{upload,part:tags.length+1}).catch(()=>{});throw err}
  }
  info.textContent='Archivos vinculados correctamente · '+n
- }catch(err){info.textContent=(err.catalog||'La carga se interrumpió.')+' Archivos vinculados en este lote · '+n}
+ }catch(err){info.textContent=(err.catalog||err.message||'La carga se interrumpió.')+' Archivos vinculados en este lote · '+n}
  finally{input.value='';btn.disabled=input.disabled=btn.nextElementSibling.disabled=false}
  }
 }
