@@ -32,7 +32,12 @@ const paypalDigital=p=>Boolean(p&&['software','course','calibration'].includes(p
 const paypalEligible=p=>paypalDigital(p)&&p.currency==='USD'&&Number.isFinite(Number(p.price))&&Number(p.price)>0;
 const selectableDigital=p=>paypalDigital(p)&&p.currency==='USD'&&p.price!=null&&p.price!==''&&Number.isFinite(Number(p.price))&&Number(p.price)>=0;
 const paypalLogoMarkup='<img class="efa-paypal-logo" src="https://www.paypalobjects.com/webstatic/en_US/i/buttons/PP_logo_h_100x26.png" width="100" height="26" alt="PayPal" decoding="async">';
-const paypalBuyButton=p=>'<button type="button" class="btn efa-buy-button" data-shop-action="buy" data-shop-id="'+esc(p.id)+'" aria-label="'+esc((p.kind==='course'?'Inscribirme en ':'Comprar ')+p.name+' con PayPal')+'" '+(selectableDigital(p)?'':'disabled title="Precio o moneda pendiente de confirmación"')+'><span>'+(p.kind==='course'?'Inscribirme':'Comprar')+'</span>'+paypalLogoMarkup+'</button>';
+const paypalBuyButton=p=>{
+ const course=p.kind==='course';
+ const label=course?'Inscribirme':'Comprar';
+ const accessibleLabel=course?'Inscribirme en '+p.name:'Comprar '+p.name+' con PayPal';
+ return '<button type="button" class="btn '+(course?'academy-enroll-button':'efa-buy-button')+'" data-shop-action="buy" data-shop-id="'+esc(p.id)+'" aria-label="'+esc(accessibleLabel)+'" '+(selectableDigital(p)?'':'disabled title="Precio o moneda pendiente de confirmación"')+'><span>'+label+'</span>'+(course?'':paypalLogoMarkup)+'</button>';
+};
 const catalogCard=p=>{
  const safeImage=typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url);
  const visual=safeImage?'<div class="visual product"><img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy"></div>':'<div class="visual">'+icon(p.icon)+'</div>';
