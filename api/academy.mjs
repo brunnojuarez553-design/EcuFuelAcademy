@@ -1,3 +1,4 @@
+import { directUpload } from '../lib/direct-r2-upload.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -51,6 +52,20 @@ async function media(req,res,db,auth){
  if(!user)return res.status(401).end();
  const {data:staff}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
  if(!staff)return res.status(403).end();
+ if(action.startsWith('direct-'))return directUpload({
+  req,res,scope:'academy',user:user.id,target:pid,object,
+  maxBytes:5368709120,nameLimit:160,pathFor:(key,kind)=>mediaPath(pid,key,kind),
+  exists:async()=>!!(await db.from('lessons').select('id').eq('id',pid).maybeSingle()).data,
+  save:async s=>{
+   const table=db.from('efa_lesson_files');
+   const existing=await table.select('id,size_bytes').eq('id',s.key).maybeSingle();
+   if(existing.data)return Number(existing.data.size_bytes)===s.size;
+   const record={id:s.key,lesson_id:pid,label:s.name,size_bytes:s.size,kind:s.kind};
+   const prev=s.kind==='video'?(await table.select('id').eq('lesson_id',pid).eq('kind','video').maybeSingle()).data:null;
+   const saved=await (prev?table.update(record).eq('id',prev.id):table.insert(record)).select('id').single();
+   return !saved.error;
+  }
+ });
  if(typeof key!=='string'||!uuid.test(key)||!['video','material'].includes(kind)||typeof name!=='string'||!name.trim()||name.length>160||!Number.isSafeInteger(size)||size<1||size>5368709120)return res.status(400).end();
  const path=mediaPath(pid,key,kind);
  const check=async(...args)=>{const r=await object(...args);if(!r.ok)throw Error();return r};
@@ -101,7 +116,7 @@ export default async function handler(req,res){
  const {action,id,name,data}=req.body||{};
  if(typeof id!=='string'||!uuid.test(id))return res.status(400).end();
  try{
-  if(['link','start','stage','part','finish','abort'].includes(action))return await media(req,res,db,auth);
+  if(['link','start','stage','part','finish','abort','direct-start','direct-part','direct-finish','direct-abort'].includes(action))return await media(req,res,db,auth);
   if(action==='upload'){
    const {data:{user}}=await db.auth.getUser(auth.slice(7));if(!user)return res.status(401).end();const {data:staff}=await db.from('admin_users').select('user_id').eq('user_id',user.id).limit(1);
    if(!staff?.length)return res.status(403).end();

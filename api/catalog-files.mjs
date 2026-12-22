@@ -1,3 +1,4 @@
+import { directUpload } from '../lib/direct-r2-upload.mjs';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
@@ -6,7 +7,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const hmac = (key, value) => createHmac('sha256', key).update(value).digest();
 
-async function object(method, path, body, query='') {
+async function object(method, path, body, query='',filename) {
  const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
  const host = R2_ACCOUNT_ID + '.r2.cloudflarestorage.com';
  const uri = '/ecu-fuel-academy/' + path;
@@ -21,6 +22,7 @@ async function object(method, path, body, query='') {
  return fetch('https://' + host + uri + (query?'?'+query:''), {
   method, body, signal: AbortSignal.timeout(30000),
   headers: {
+   ...(query==='uploads='?{'Content-Type':'application/octet-stream',...(filename?{'Content-Disposition':'attachment; filename="'+filename.replace(/[^a-zA-Z0-9._ -]/g,'_')+'"'}:{})}:{}),
    'x-amz-content-sha256': digest, 'x-amz-date': stamp,
    Authorization: 'AWS4-HMAC-SHA256 Credential=' + R2_ACCESS_KEY_ID + '/' + scope + ', SignedHeaders=' + headers + ', Signature=' + signature
   }
@@ -32,10 +34,18 @@ export default async function handler(req,res){
  const auth=req.headers.authorization;
  if(req.method!=='POST'||!auth?.startsWith('Bearer '))return res.status(401).end();
  const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_PUBLISHABLE_KEY,{global:{headers:{Authorization:auth}},auth:{persistSession:false}});
- const {data:admin}=await db.from('admin_users').select('user_id').limit(1).maybeSingle();
+ const {data:{user}}=await db.auth.getUser(auth.slice(7));
+ if(!user)return res.status(401).end();
+ const {data:admin}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
  if(!admin)return res.status(403).end();
  const {pid,key,action,upload,part,first,data,tags}=req.body||{};
- if(!uuid.test(pid)||!uuid.test(key))return res.status(400).end();
+ if(typeof pid!=='string'||!uuid.test(pid))return res.status(400).end();
+ if(['direct-start','direct-part','direct-finish','direct-abort'].includes(action))return directUpload({
+  req,res,scope:'catalog',user:user.id,target:pid,object,
+  maxBytes:1073741824,nameLimit:200,pathFor:key=>'catalog/'+pid+'/'+key,
+  exists:async()=>!!(await db.from('products').select('id').eq('id',pid).maybeSingle()).data
+ });
+ if(typeof key!=='string'||!uuid.test(key))return res.status(400).end();
  const path='catalog/'+pid+'/'+key;
  const check=async(...args)=>{const r=await object(...args);if(!r.ok)throw Error();return r};
  try{
