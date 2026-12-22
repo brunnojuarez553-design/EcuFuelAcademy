@@ -1,8 +1,7 @@
 import { extractOriginal } from './admin-stock-download.mjs';
-import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-const maxBytes = 3 * 1024 * 1024;
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const hmac = (key, value) => createHmac('sha256', key).update(value).digest();
@@ -26,6 +25,20 @@ async function object(method, path, body) {
    Authorization: 'AWS4-HMAC-SHA256 Credential=' + R2_ACCESS_KEY_ID + '/' + scope + ', SignedHeaders=' + headers + ', Signature=' + signature
   }
  });
+}
+
+// The authorization RPC is evaluated on every issuance. The URL grants GET
+// only for the verified object and is valid for five minutes.
+export function signedDownload(path, now=new Date()){
+ const {R2_ACCOUNT_ID:account,R2_ACCESS_KEY_ID:access,R2_SECRET_ACCESS_KEY:secret}=process.env;
+ if(!account||!access||!secret)throw Error('Storage unavailable');
+ const host=account+'.r2.cloudflarestorage.com',uri='/ecu-fuel-academy/'+path;
+ const stamp=now.toISOString().replace(/[:-]|\.\d{3}/g,''),day=stamp.slice(0,8),scope=day+'/auto/s3/aws4_request';
+ const query='X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential='+encodeURIComponent(access+'/'+scope)+'&X-Amz-Date='+stamp+'&X-Amz-Expires=300&X-Amz-SignedHeaders=host';
+ const canonical=['GET',uri,query,'host:'+host+'\n','host','UNSIGNED-PAYLOAD'].join('\n');
+ const signingKey=hmac(hmac(hmac(hmac('AWS4'+secret,day),'auto'),'s3'),'aws4_request');
+ const signature=hmac(signingKey,['AWS4-HMAC-SHA256',stamp,scope,hash(canonical)].join('\n')).toString('hex');
+ return 'https://'+host+uri+'?'+query+'&X-Amz-Signature='+signature;
 }
 
 import { Readable } from 'node:stream';
@@ -53,6 +66,16 @@ export default async function handler(req,res){
   }catch{return res.status(502).end()}
  }
  if(error||!file||file.file_id!==id||! /^(software|catalog)\/[\w-]+\/[\w.-]+$/.test(file.storage_path)||file.storage_path.includes('..'))return res.status(403).end();
+ if(req.body?.direct===true){
+  try{
+   const head=await object('HEAD',file.storage_path);
+   if(!head.ok||Number(head.headers.get('content-length'))!==Number(file.bytes))return res.status(502).end();
+   const filename=file.filename.replace(/[^a-zA-Z0-9._ -]/g,'_');
+   const attachment=head.headers.get('content-disposition')==='attachment; filename="'+filename+'"';
+   return res.status(200).json({url:signedDownload(file.storage_path),bytes:Number(file.bytes),attachment});
+  }catch{return res.status(502).end()}
+ }
+ // Compatibility for older clients and browsers without direct GET CORS.
  const r=await object('GET',file.storage_path);
  if(!r.ok||Number(r.headers.get('content-length'))!==Number(file.bytes)){await r.body?.cancel();return res.status(502).end()}
  res.setHeader('Content-Type','application/octet-stream');
