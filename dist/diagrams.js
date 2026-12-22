@@ -22,9 +22,11 @@
    else{await syncUser(result.data.session);location.hash=returnToDiagrams?'diagramas':'cuenta'}
   }catch(err){authError=errorVe(err);render()}finally{b.disabled=false}
  };
- const logoMap={Ford:'Ford_Motor_Company_Logo.svg',Toyota:'Toyota_Logo.svg',Lexus:'Lexus_Logo.svg',Scion:'Scion_logo.png'};
- // Wikimedia uses a deterministic MD5 directory; the explicit verified brand URLs are kept here.
- const logos={Ford:'https://upload.wikimedia.org/wikipedia/commons/a/a0/Ford_Motor_Company_Logo.svg',Toyota:'https://upload.wikimedia.org/wikipedia/commons/7/78/Toyota_Logo.svg',Lexus:'https://upload.wikimedia.org/wikipedia/commons/b/b7/Lexus_Logo.svg',Scion:'https://upload.wikimedia.org/wikipedia/commons/8/8e/Scion_logo.png'};
+ // Local, versioned brand thumbnails (car-logos-dataset v2.8.0; trademarks used for identification).
+ const brandSlugs={"Acura":"acura","Alfa Romeo":"alfa-romeo","Audi":"audi","BMW":"bmw","Buick":"buick","Cadillac":"cadillac","Chevrolet":"chevrolet","Chrysler":"chrysler","Dodge":"dodge","Fiat":"fiat","Ford":"ford","Genesis":"genesis","GMC":"gmc","Honda":"honda","Hyundai":"hyundai","Jaguar":"jaguar","Jeep":"jeep","Kia":"kia","LandRover":"land-rover","Lincoln":"lincoln","Mazda":"mazda","Mercedes":"mercedes-benz","Mini":"mini","Mitsubishi":"mitsubishi","Porsche":"porsche","Ram":"ram","Scion":"scion","Smart":"smart","Subaru":"subaru","Toyota":"toyota","Volvo":"volvo","Lexus":"lexus","Nissan":"nissan","Volkswagen":"volkswagen","Infiniti":"infiniti","Hummer":"hummer","Suzuki":"suzuki","Saturn":"saturn","Pontiac":"pontiac","Isuzu":"isuzu"};
+ const logos=Object.fromEntries(Object.entries(brandSlugs).map(([name,slug])=>[name,'/assets/diagram-brands/'+slug+'.png']));
+ const normalizeBrand=name=>name.toLowerCase().replace(/[^a-z0-9]/g,'');
+ const getBrandLogo=name=>logos[name]||Object.entries(logos).find(([key])=>normalizeBrand(key)===normalizeBrand(name))?.[1];
  let choice={brand:'',model:'',id:'',query:''},ticket=0,catalogTicket=0,lastOwner=null,catalogCache=new Map();
  const intro=()=>'<div class="diagram-intro"><div class="eyebrow">Biblioteca técnica</div><h1>Diagramas eléctricos</h1><p>Consulta diagramas automotrices por marca, modelo, año y sistema. Acceso gratuito con tu cuenta ECU Fuel Academy.</p></div>';
  window.diagramPage=()=>{
@@ -56,7 +58,7 @@
     const brands=await catalogData('brands',signal=>db.rpc('diagram_catalog_brands').abortSignal(signal));
     if(!active())return;
     if(!brands.length){host.innerHTML='<div class="diagram-locked"><h3>No hay diagramas disponibles para tu cuenta</h3><p>Comprueba que tu perfil esté completo o inténtalo de nuevo.</p><button class="btn secondary" data-diagram-retry>Reintentar</button></div>';return}
-    host.innerHTML='<h2>Selecciona una marca</h2><div class="diagram-brands">'+brands.map(r=>{const b=r.brand,logo=logos[b];return '<button class="diagram-brand" data-diagram-brand="'+esc(b)+'">'+(logo?'<img src="'+esc(logo)+'" alt="'+esc(b)+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">':'<div class="diagram-brand-symbol">'+esc(b)+'</div>')+'<strong>'+esc(b)+'</strong><small>'+r.model_count+' modelos/años · '+r.document_count+' diagramas</small></button>'}).join('')+'</div>';return;
+    host.innerHTML='<h2>Selecciona una marca</h2><div class="diagram-brands">'+brands.map(r=>{const b=r.brand,logo=getBrandLogo(b);return '<button class="diagram-brand" data-diagram-brand="'+esc(b)+'">'+(logo?'<img src="'+esc(logo)+'" alt="" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">':'<div class="diagram-brand-symbol" aria-hidden="true"></div>')+'<strong>'+esc(b)+'</strong><small>'+r.model_count+' modelos/años · '+r.document_count+' diagramas</small></button>'}).join('')+'</div>';return;
    }
    const brand=choice.brand;
    loading('Cargando modelos de '+esc(brand)+'…');
