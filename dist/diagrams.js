@@ -113,7 +113,7 @@
   const brand=defaults.brand.trim(),model=defaults.model.trim(),year=defaults.year?Number(defaults.year):null,title=file.name.replace(/\.pdf$/i,'');
   return {brand,model,model_year:year,title,bytes:file.size,source_path:[brand,year||'',model,file.name].join('/')};
  }
- function adminPanel(){return '<div class="diagram-admin"><h3>Biblioteca de diagramas</h3><p class="muted">Importa PDFs descomprimidos. La carpeta debe conservar Marca / Año / Modelo / PDF. La carga es directa a R2.</p><form class="formbox diagram-admin-form"><div class="formgrid"><label class="field">Marca (para PDFs sueltos)<input name="brand" maxlength="80"></label><label class="field">Modelo<input name="model" maxlength="120"></label><label class="field">Año<input name="year" type="number" min="1900" max="2100"></label></div><label class="field">Seleccionar PDFs<input name="files" type="file" multiple accept=".pdf,application/pdf"></label><label class="field">O seleccionar carpeta completa<input name="folder" type="file" webkitdirectory multiple></label><button class="btn">Importar diagramas</button><output class="diagram-load-log" role="status"></output></form><div data-diagram-admin-list>Cargando…</div></div>'}
+ function adminPanel(){return '<div class="diagram-admin"><h3>Biblioteca de diagramas</h3><p class="muted">Importa PDFs descomprimidos. La carpeta debe conservar Marca / Año / Modelo / PDF. La carga es directa a R2.</p><form class="formbox diagram-admin-form"><div class="formgrid"><label class="field">Marca (para PDFs sueltos)<input name="brand" maxlength="80"></label><label class="field">Modelo<input name="model" maxlength="120"></label><label class="field">Año<input name="year" type="number" min="1900" max="2100"></label></div><label class="field">Seleccionar PDFs<input name="files" type="file" multiple accept=".pdf,application/pdf"></label><label class="field">O seleccionar carpeta completa<input name="folder" type="file" webkitdirectory multiple></label><button class="btn">Importar diagramas</button><button type="button" class="tab" data-diagram-stop disabled>Detener después del lote actual</button><output class="diagram-load-log" role="status"></output></form><div data-diagram-admin-list>Cargando…</div></div>'}
  async function listAdmin(host){
   const target=host.querySelector('[data-diagram-admin-list]');if(!target)return;
   let r=await db.from('diagram_files').select('*',{count:'exact'}).order('created_at',{ascending:false}).limit(100);
@@ -127,40 +127,44 @@
    e.preventDefault();const f=e.target,btn=f.querySelector('button'),out=f.querySelector('output'),defaults=Object.fromEntries(new FormData(f));
    const files=[...f.elements.files.files,...f.elements.folder.files].filter(x=>/\.pdf$/i.test(x.name));
    if(!files.length){out.textContent='Selecciona al menos un PDF.';return}
-   btn.disabled=true;let ok=0,skip=0,fail=0;const issues=[];
+   btn.disabled=true;let ok=0,skip=0,fail=0,stopping=false,failedBatches=0;const issues=[];const stop=f.querySelector('[data-diagram-stop]');stop.disabled=false;stop.onclick=()=>{stopping=true;stop.disabled=true};
    const problem=(file,error)=>{fail++;if(issues.length<60)issues.push(file.name+' — '+error.message)};
-   const report=()=>{out.textContent=`${ok+skip+fail} de ${files.length} procesados · ${ok} cargados · ${skip} existentes · ${fail} con error`};
+   const report=()=>{out.textContent=`${ok+skip+fail} de ${files.length} procesados · ${ok} cargados · ${skip} existentes · ${fail} con error`+(issues.length?'\nÚltimo error: '+issues.at(-1):'')};
+   const retry=async(fn)=>{let err;for(let n=0;n<3;n++){try{return await fn()}catch(e){err=e;if(/\(400\)|\(401\)|\(403\)/.test(e.message))break;if(n<2)await new Promise(r=>setTimeout(r,1000*(n+1)))}}throw err};
    async function uploadOne(entry,start){
     if(start.exists){skip++;report();return null}
     const u=new URL(start.url);if(u.protocol!=='https:'||!u.hostname.endsWith('.r2.cloudflarestorage.com'))throw Error('Destino inválido');
-    const upload=await fetch(u.href,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:entry.file,credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!upload.ok)throw Error('R2 rechazó la transferencia');
+    await retry(async()=>{const upload=await fetch(u.href,{method:'PUT',headers:{'Content-Type':'application/pdf'},body:entry.file,credentials:'omit',referrerPolicy:'no-referrer'});if(!upload.ok)throw Error('R2 rechazó la transferencia ('+upload.status+')')});
     return {...entry.row,id:start.id};
    }
-   for(let i=0;i<files.length;i+=20){
-    const entries=[];
-    for(const file of files.slice(i,i+20)){
+   for(let i=0;i<files.length&&!stopping;i+=10){
+    const before=ok+skip,entries=[];
+    for(const file of files.slice(i,i+10)){
      try{const row=parseFile(file,defaults);if(!row.brand||!row.model||file.size<5||file.size>104857600||await file.slice(0,5).text()!=='%PDF-')throw Error('Datos o formato incorrectos');entries.push({file,row})}catch(error){problem(file,error)}
     }
     if(!entries.length){report();continue}
     try{
-     const {results:starts}=await api('batch-start',{rows:entries.map(e=>e.row)});
+     const {results:starts}=await retry(()=>api('batch-start',{rows:entries.map(e=>e.row)}));
      const uploaded=[];
-     for(let j=0;j<entries.length;j+=8){
-      await Promise.all(entries.slice(j,j+8).map(async(entry,k)=>{
+     for(let j=0;j<entries.length;j+=4){
+      await Promise.all(entries.slice(j,j+4).map(async(entry,k)=>{
        try{const row=await uploadOne(entry,starts[j+k]);if(row)uploaded.push({row,file:entry.file})}catch(error){problem(entry.file,error)}
       }));
      }
      if(uploaded.length){
+      let pending=uploaded;
       try{
-       const {results:finished}=await api('batch-finish',{rows:uploaded.map(e=>e.row)});
-       finished.forEach((r,j)=>{if(r.id)ok++;else if(r.exists)skip++;else problem(uploaded[j].file,Error(r.error||'No registrado'))});
-      }catch(error){for(const e of uploaded)problem(e.file,error)}
+       for(let attempt=0;attempt<2&&pending.length;attempt++){
+        const {results:finished}=await retry(()=>api('batch-finish',{rows:pending.map(e=>e.row)}));const next=[];
+        finished.forEach((r,j)=>{if(r.id)ok++;else if(r.exists)skip++;else if(attempt===0)next.push(pending[j]);else problem(pending[j].file,Error(r.error||'No registrado'))});
+        pending=next;if(pending.length)await new Promise(r=>setTimeout(r,1200));
+       }
+      }catch(error){for(const e of pending)problem(e.file,error)}
      }
     }catch(error){for(const e of entries)problem(e.file,error)}
-    report();
+    report();failedBatches=ok+skip===before?failedBatches+1:0;if(failedBatches>=3)stopping=true;
    }
-   out.textContent=`Importación finalizada. ${ok} cargados, ${skip} existentes, ${fail} con error.\n`+issues.join('\n');btn.disabled=false;listAdmin(host)
+   out.textContent=`${stopping?'Importación detenida':'Importación finalizada'}. ${ok} cargados, ${skip} existentes, ${fail} con error, ${files.length-ok-skip-fail} pendientes.\n`+issues.join('\n');btn.disabled=false;stop.disabled=true;listAdmin(host)
   };
  }
  const oldSection=adminSection;
