@@ -56,10 +56,28 @@ async function deliver(box){
  if(owner!==user?.id)return;feedback.textContent='';btn.disabled=true;btn.textContent='Preparando descarga…';
  try{
  const session=(await db.auth.getSession()).data.session;
- const r=await fetch('/api/purchase-file',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({asset:file.file_id})});
+ if(!session)throw Error();
+ const obtain=direct=>fetch('/api/purchase-file',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({asset:file.file_id,direct})});
+ let r=await obtain(true);
  if(r.status===403||r.status===401){feedback.textContent="No pudimos confirmar el acceso. Revisa tu sesión y el estado del pago.";return}
  if(!r.ok)throw Error();
- const blob=await r.blob();if(blob.size!==Number(file.bytes))throw Error();
+ let blob;
+ if((r.headers.get('content-type')||'').includes('application/json')){
+  const signed=await r.json(),url=new URL(signed.url);
+  if(url.protocol!=='https:'||!url.hostname.endsWith('.r2.cloudflarestorage.com')||Number(signed.bytes)!==Number(file.bytes))throw Error();
+  if(owner!==user?.id||!box.isConnected)return;
+  if(signed.attachment===true){
+   const link=document.createElement('a');link.href=url.href;link.rel='noreferrer noopener';link.referrerPolicy='no-referrer';link.download=file.filename;document.body.append(link);link.click();link.remove();
+   feedback.textContent='Descarga iniciada. Revisa las descargas de tu navegador.';return;
+  }
+  // Older objects may not have a stored filename. Fetch directly and keep
+  // the original filename; only use the old authorized proxy if CORS fails.
+  let directResponse;
+  try{directResponse=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer'});}
+  catch{r=await obtain(false);if(!r.ok)throw Error();}
+  if(directResponse){if(!directResponse.ok)throw Error();r=directResponse;}
+ }
+ blob=await r.blob();if(blob.size!==Number(file.bytes))throw Error();
  if(owner!==user?.id||!box.isConnected)return;
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.filename;document.body.append(a);a.click();a.remove();feedback.textContent="Descarga iniciada. Revisa las descargas de tu navegador.";setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  }catch{feedback.textContent='No se pudo descargar el archivo. Inténtalo de nuevo o contacta a soporte.'}
