@@ -25,7 +25,7 @@
  const logoMap={Ford:'Ford_Motor_Company_Logo.svg',Toyota:'Toyota_Logo.svg',Lexus:'Lexus_Logo.svg',Scion:'Scion_logo.png'};
  // Wikimedia uses a deterministic MD5 directory; the explicit verified brand URLs are kept here.
  const logos={Ford:'https://upload.wikimedia.org/wikipedia/commons/a/a0/Ford_Motor_Company_Logo.svg',Toyota:'https://upload.wikimedia.org/wikipedia/commons/7/78/Toyota_Logo.svg',Lexus:'https://upload.wikimedia.org/wikipedia/commons/b/b7/Lexus_Logo.svg',Scion:'https://upload.wikimedia.org/wikipedia/commons/8/8e/Scion_logo.png'};
- let rows=[],choice={brand:'',model:'',id:'',query:''},ticket=0,lastOwner=null;
+ let choice={brand:'',model:'',id:'',query:''},ticket=0,catalogTicket=0,lastOwner=null,catalogCache=new Map();
  const intro=()=>'<div class="diagram-intro"><div class="eyebrow">Biblioteca técnica</div><h1>Diagramas eléctricos</h1><p>Consulta diagramas automotrices por marca, modelo, año y sistema. Acceso gratuito con tu cuenta ECU Fuel Academy.</p></div>';
  window.diagramPage=()=>{
   const locked=!user?'<div class="diagram-locked"><h2>Acceso gratuito para usuarios registrados</h2><p>Crea tu cuenta o inicia sesión para consultar la biblioteca.</p><div class="row"><button class="btn" data-diagram-auth="signup">Crear cuenta gratis</button><button class="btn secondary" data-diagram-auth="login">Iniciar sesión</button></div></div>':authBusy?'<p>Cargando tu cuenta…</p>':!state.admin&&!complete(state.profile)?'<form class="formbox" data-diagram-profile><h3>Completa tu perfil para acceder</h3><label class="field">Nombre completo<input name="full_name" required minlength="2" maxlength="100" value="'+esc(state.profile?.full_name||'')+'"></label>'+regFields(state.profile||{})+'<p class="muted">Correo: '+esc(user.email||'')+'</p><button class="btn">Guardar y acceder</button><output role="status"></output></form>':'<div data-diagram-catalog aria-live="polite">Cargando biblioteca…</div>';
@@ -37,22 +37,47 @@
   if(!r.ok)throw Error('Operación no disponible ('+r.status+')');return r.json();
  }
  const modelKey=r=>r.model+(r.model_year?' · '+r.model_year:'');
- const group=r=>r.brand===choice.brand;
- function showCatalog(host){
-  if(!host.isConnected)return;
-  if(!rows.length){host.innerHTML='<div class="diagram-locked"><h3>La biblioteca se está preparando</h3><p>Los diagramas aparecerán aquí al finalizar la importación.</p></div>';return}
-  const brands=[...new Set(rows.map(r=>r.brand))].sort((a,b)=>a.localeCompare(b,'es'));
-  if(!brands.includes(choice.brand))choice.brand='';
-  if(!choice.brand){
-   host.innerHTML='<h2>Selecciona una marca</h2><div class="diagram-brands">'+brands.map(b=>{const files=rows.filter(r=>r.brand===b),logo=logos[b];return '<button class="diagram-brand" data-diagram-brand="'+esc(b)+'">'+(logo?'<img src="'+esc(logo)+'" alt="'+esc(b)+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">':'<div class="diagram-brand-symbol">'+esc(b)+'</div>')+'<strong>'+esc(b)+'</strong><small>'+new Set(files.map(modelKey)).size+' modelos/años · '+files.length+' diagramas</small></button>'}).join('')+'</div>';return
-  }
-  const matches=rows.filter(group),models=[...new Set(matches.map(modelKey))].sort((a,b)=>a.localeCompare(b,'es'));
-  if(!models.includes(choice.model))choice.model=models[0];
-  const docs=matches.filter(r=>modelKey(r)===choice.model).sort((a,b)=>a.title.localeCompare(b.title,'es'));
-  if(!docs.some(r=>r.id===choice.id))choice.id=docs[0].id;
-  const current=docs.find(r=>r.id===choice.id);
+ async function catalogData(key,request){
+  const cache=catalogCache,entry=cache.get(key);
+  if(entry&&(entry.pending||Date.now()-entry.at<30000))return entry.promise;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),18000);
+  const next={pending:true,at:Date.now()};
+  next.promise=(async()=>{try{const r=await request(controller.signal);if(r.error)throw r.error;next.at=Date.now();return r.data||[]}catch(e){if(cache.get(key)===next)cache.delete(key);throw e}finally{next.pending=false;clearTimeout(timer)}})();
+  cache.set(key,next);return next.promise;
+ }
+ async function showCatalog(host){
+  if(!host.isConnected||!user)return;
+  const seq=++catalogTicket,owner=user.id;
+  const active=()=>host.isConnected&&user?.id===owner&&seq===catalogTicket;
+  const loading=label=>{if(active())host.innerHTML='<p role="status">'+label+'</p>'};
+  try{
+   if(!choice.brand){
+    loading('Cargando marcas…');
+    const brands=await catalogData('brands',signal=>db.rpc('diagram_catalog_brands').abortSignal(signal));
+    if(!active())return;
+    if(!brands.length){host.innerHTML='<div class="diagram-locked"><h3>No hay diagramas disponibles para tu cuenta</h3><p>Comprueba que tu perfil esté completo o inténtalo de nuevo.</p><button class="btn secondary" data-diagram-retry>Reintentar</button></div>';return}
+    host.innerHTML='<h2>Selecciona una marca</h2><div class="diagram-brands">'+brands.map(r=>{const b=r.brand,logo=logos[b];return '<button class="diagram-brand" data-diagram-brand="'+esc(b)+'">'+(logo?'<img src="'+esc(logo)+'" alt="'+esc(b)+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">':'<div class="diagram-brand-symbol">'+esc(b)+'</div>')+'<strong>'+esc(b)+'</strong><small>'+r.model_count+' modelos/años · '+r.document_count+' diagramas</small></button>'}).join('')+'</div>';return;
+   }
+   const brand=choice.brand;
+   loading('Cargando modelos de '+esc(brand)+'…');
+   const list=await catalogData(JSON.stringify(['models',brand]),signal=>db.rpc('diagram_catalog_models',{p_brand:brand}).abortSignal(signal));
+   if(!active())return;
+   if(!list.length){host.innerHTML='<button class="tab" data-diagram-brand="">← Todas las marcas</button><p>No hay modelos disponibles.</p>';return}
+   const models=list.map(modelKey);
+   if(!models.includes(choice.model))choice.model=models[0];
+   const selected=list.find(r=>modelKey(r)===choice.model);
+   const docs=await catalogData(JSON.stringify(['docs',brand,selected.model,selected.model_year]),signal=>{
+    let q=db.from('diagram_files').select('id,brand,model,model_year,title').eq('published',true).eq('brand',brand).eq('model',selected.model);
+    q=selected.model_year==null?q.is('model_year',null):q.eq('model_year',selected.model_year);
+    return q.order('title').abortSignal(signal);
+   });
+   if(!active())return;
+   if(!docs.length){host.innerHTML='<button class="tab" data-diagram-brand="">← Todas las marcas</button><p>No hay documentos disponibles para este modelo.</p><button class="tab" data-diagram-retry>Reintentar</button>';return}
+   if(!docs.some(r=>r.id===choice.id))choice.id=docs[0].id;
+   const current=docs.find(r=>r.id===choice.id);
   host.innerHTML='<div class="row" style="margin-bottom:16px"><button class="tab" data-diagram-brand="">← Todas las marcas</button><strong>'+esc(choice.brand)+'</strong></div><div class="diagram-layout"><aside class="diagram-sidebar"><h3>Modelos disponibles</h3><input type="search" data-diagram-search placeholder="Buscar modelo o año" aria-label="Buscar modelo o año" value="'+esc(choice.query)+'"><div class="diagram-model-list">'+models.map(m=>'<button class="diagram-model" data-diagram-model="'+esc(m)+'" aria-current="'+(m===choice.model)+'" '+(!m.toLowerCase().includes(choice.query.toLowerCase())?'hidden':'')+'>'+esc(m)+'</button>').join('')+'</div></aside><article class="diagram-reader"><div class="diagram-reader-head"><h2>'+esc(choice.model)+'</h2><div class="diagram-docs">'+docs.map(d=>'<button class="diagram-doc" data-diagram-id="'+d.id+'" aria-current="'+(d.id===choice.id)+'">'+esc(d.title)+'</button>').join('')+'</div></div><div class="diagram-viewer" data-diagram-viewer><div class="diagram-tools"><span>'+esc(current.title)+'</span><button data-diagram-reload>Recargar PDF</button><button data-diagram-full>⛶ Pantalla completa</button></div><div class="diagram-message" data-diagram-status>Abriendo diagrama…</div><iframe class="diagram-pdf" title="'+esc(current.title)+'" referrerpolicy="no-referrer" allowfullscreen hidden></iframe></div></article></div>';
-  openPDF(host,current.id);
+   openPDF(host,current.id);
+  }catch(e){if(active())host.innerHTML='<div class="diagram-locked"><h3>No pudimos cargar la biblioteca</h3><p>Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn secondary" data-diagram-retry>Reintentar</button> <button class="tab" data-diagram-brand="">Todas las marcas</button></div>'}
  }
  async function openPDF(host,id){
   const seq=++ticket,viewer=host.querySelector('[data-diagram-viewer]'),frame=viewer.querySelector('iframe'),status=viewer.querySelector('[data-diagram-status]');
@@ -64,21 +89,13 @@
    frame.src=u.href+'#toolbar=1&navpanes=0&view=FitH';frame.hidden=false;status.hidden=true;
   }catch{if(seq===ticket&&viewer.isConnected)status.textContent='No pudimos abrir el diagrama. Pulsa Recargar PDF.'}
  }
- async function loadCatalog(host){
-  const owner=user?.id;
-  try{
-   let all=[];for(let start=0;;start+=1000){
-    const r=await db.from('diagram_files').select('id,brand,model,model_year,title').eq('published',true).order('id').range(start,start+999);
-    if(r.error)throw r.error;all.push(...r.data);if(r.data.length<1000)break;
-   }
-   if(!host.isConnected||user?.id!==owner)return;rows=all;showCatalog(host)
-  }catch{if(host.isConnected)host.textContent='No se pudo cargar la biblioteca. Actualiza la página.'}
- }
+ function loadCatalog(host){showCatalog(host)}
  document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-diagram-auth],[data-diagram-brand],[data-diagram-model],[data-diagram-id],[data-diagram-full],[data-diagram-reload]');if(!b)return;
+  const b=e.target.closest('[data-diagram-auth],[data-diagram-brand],[data-diagram-model],[data-diagram-id],[data-diagram-full],[data-diagram-reload],[data-diagram-retry]');if(!b)return;
   if(b.hasAttribute('data-diagram-auth')){returnToDiagrams=true;authMode=b.dataset.diagramAuth;authError='';location.hash='cuenta';return}
   const host=app.querySelector('[data-diagram-catalog]');if(!host)return;
-  if(b.hasAttribute('data-diagram-brand')){choice={brand:b.dataset.diagramBrand,model:'',id:'',query:''};showCatalog(host)}
+  if(b.hasAttribute('data-diagram-retry')){catalogCache.clear();showCatalog(host)}
+  else if(b.hasAttribute('data-diagram-brand')){choice={brand:b.dataset.diagramBrand,model:'',id:'',query:''};showCatalog(host)}
   else if(b.hasAttribute('data-diagram-model')){choice.model=b.dataset.diagramModel;choice.id='';showCatalog(host)}
   else if(b.hasAttribute('data-diagram-id')){choice.id=b.dataset.diagramId;showCatalog(host)}
   else if(b.hasAttribute('data-diagram-reload'))openPDF(host,choice.id);
@@ -176,7 +193,7 @@
  adminTabs.splice(adminTabs.findIndex(x=>x[0]==='cursos'),0,['diagramas','Diagramas']);
  const prevRender=render;
  render=function(...args){
-  if(user?.id!==lastOwner){lastOwner=user?.id;rows=[];choice={brand:'',model:'',id:'',query:''};ticket++}
+  if(user?.id!==lastOwner){lastOwner=user?.id;catalogCache=new Map();catalogTicket++;choice={brand:'',model:'',id:'',query:''};ticket++}
   prevRender(...args);
   const catalog=app.querySelector('[data-diagram-catalog]');if(catalog)loadCatalog(catalog);
   const adminHost=app.querySelector('.diagram-admin');if(adminHost&&state.admin)mountAdmin(adminHost);
