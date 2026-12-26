@@ -176,9 +176,23 @@ render();
 
 /* Pointer-driven inspection lens, with a touch/keyboard toggle. */
 (() => {
-  const img = new Image();
-  img.src = 'assets/hero-internals-hd.webp';
-  const setActive = (hero, active) => { hero.dataset.scanActive = String(active); };
+  // Download the inspection image only after interaction, never on unrelated pages.
+  const desired = new WeakMap(), loaded = new WeakMap();
+  const setActive = (hero, active) => {
+    desired.set(hero, active);
+    if (!active) { hero.dataset.scanActive = 'false'; return; }
+    if (loaded.has(hero)) { if (loaded.get(hero) === true) hero.dataset.scanActive = 'true'; return; }
+    loaded.set(hero, false);
+    const url = '/assets/'+(matchMedia('(max-width:767px)').matches?'mobile/':'')+'hero-internals-hd.webp';
+    const img = new Image();
+    img.onload = () => {
+      loaded.set(hero, true);
+      hero.style.setProperty('--hero-interior','url("'+url+'")');
+      hero.dataset.scanActive = String(desired.get(hero) === true);
+    };
+    img.onerror = () => { loaded.delete(hero); hero.dataset.scanActive = 'false'; };
+    img.src = url;
+  };
   const move = (hero, x, y) => {
     hero.style.setProperty('--scan-x', x);
     hero.style.setProperty('--scan-y', y);
@@ -228,7 +242,7 @@ render();
   const available = p => !courseLocked(p)&&(p.kind!=='physical'||p.stock==null||Number(p.stock)>0);
   const canAdd = p => available(p) && (p.kind==='physical'?(p.stock==null?count(p.id)<99:count(p.id)<Number(p.stock)):count(p.id)===0);
   const status = p => courseLocked(p)?'Inscripciones próximamente':p.kind!=='physical'?'Producto digital':p.stock==null?'Consultar disponibilidad':Number(p.stock)>0?'Disponible':'Agotado';
-  const picture = p => typeof p.image_url==='string' && /^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':icon(p.icon);
+  const picture = p => typeof p.image_url==='string' && /^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async">':icon(p.icon);
   const action = (label, name, id, extra='') => '<button type="button" class="'+(name==='add'?'btn':'btn secondary')+'" data-shop-action="'+name+'" data-shop-id="'+esc(id)+'" '+extra+'>'+label+'</button>';
   const products = () => state.items.filter(p=>p.type==='tienda');
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -423,7 +437,7 @@ render();
  const duration=n=>n==null?'Duración por confirmar':Number(n)<60?Number(n)+' min':Math.floor(Number(n)/60)+' h '+(Number(n)%60?Number(n)%60+' min':'');
  const locked=p=>!selectableDigital(p);
  const currency=p=>p.price==null?'Precio por confirmar':esc(p.currency||'USD')+' '+numberVe(p.price);
- const pic=p=>p&&typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy">':'<div class="academy-card-fallback">'+icon('academy')+'</div>';
+ const pic=p=>p&&typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url)?'<img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async">':'<div class="academy-card-fallback">'+icon('academy')+'</div>';
  const courses=()=>state.items.filter(p=>p.type==='academia');
  let search='',cat='',courseData=[],metadataLoad=false,metaError=false,room=null,roomSeq=0;
  async function loadMetadata(){
