@@ -14,7 +14,8 @@ const seoTitle = 'ECU Fuel Academy | Cursos, diagramas y calibración automotriz
 const seoDescription = 'Capacitación en electrónica automotriz, cursos de WinOLS, FORScan y diagnóstico, diagramas eléctricos por marca y modelo, y servicios de calibración.';
 const indexPath = new URL('../dist/index.html', import.meta.url);
 let html = readFileSync(indexPath, 'utf8');
-html = html.replaceAll('https://ecu-fuel-academy.vercel.app/', canonical)
+html = html.replaceAll('assets/logo-transparent.png', 'assets/logo-transparent-v2.webp')
+  .replaceAll('https://ecu-fuel-academy.vercel.app/', canonical)
   .replace(/<title>[^<]*<\/title>/, '<title>'+seoTitle+'</title>')
   .replace(/(<meta name="description" content=")[^"]*(")/, '$1'+seoDescription+'$2')
   .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*(")/g, '$1'+seoTitle+'$2')
