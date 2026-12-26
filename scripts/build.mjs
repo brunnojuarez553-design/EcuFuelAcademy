@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 const url = process.env.SUPABASE_URL;
 const key = process.env.SUPABASE_PUBLISHABLE_KEY;
 if (!url || !key) throw new Error('SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY are required.');
@@ -6,6 +6,33 @@ if (!key.startsWith('sb_publishable_')) throw new Error('Use only a Supabase pub
 const parsed = new URL(url);
 if (parsed.protocol !== 'https:') throw new Error('Supabase URL must use HTTPS.');
 writeFileSync(new URL('../dist/config.js', import.meta.url), 'window.ECU_CONFIG='+JSON.stringify({url,key})+';\n');
+
+
+// Public search metadata. Private account routes remain protected by Supabase.
+const canonical = 'https://ecufuelacademy.com/';
+const seoTitle = 'ECU Fuel Academy | Cursos, diagramas y calibración automotriz';
+const seoDescription = 'Capacitación en electrónica automotriz, cursos de WinOLS, FORScan y diagnóstico, diagramas eléctricos por marca y modelo, y servicios de calibración.';
+const indexPath = new URL('../dist/index.html', import.meta.url);
+let html = readFileSync(indexPath, 'utf8');
+html = html.replaceAll('https://ecu-fuel-academy.vercel.app/', canonical)
+  .replace(/<title>[^<]*<\/title>/, '<title>'+seoTitle+'</title>')
+  .replace(/(<meta name="description" content=")[^"]*(")/, '$1'+seoDescription+'$2')
+  .replace(/(<meta (?:property="og:title"|name="twitter:title") content=")[^"]*(")/g, '$1'+seoTitle+'$2')
+  .replace(/(<meta (?:property="og:description"|name="twitter:description") content=")[^"]*(")/g, '$1'+seoDescription+'$2');
+const schema = { '@context':'https://schema.org', '@graph':[
+  {'@type':'Organization','@id':canonical+'#organization',name:'ECU Fuel Academy',url:canonical,logo:canonical+'assets/logo-transparent.png'},
+  {'@type':'WebSite','@id':canonical+'#website',name:'ECU Fuel Academy',url:canonical,inLanguage:'es-VE',publisher:{'@id':canonical+'#organization'}}
+]};
+if (!html.includes('rel="canonical"')) {
+  html = html.replace('</head>', '<link rel="canonical" href="'+canonical+'"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head>');
+}
+// Useful HTML before the interactive catalogue loads, also accessible without scripting.
+const fallback = '<section class="section"><div class="wrap"><h1>ECU Fuel Academy: electrónica automotriz profesional</h1><p>Cursos de formación en línea, software y herramientas automotrices, calibraciones y una biblioteca de diagramas eléctricos.</p><ul><li><a href="#academia">Academia: cursos de WinOLS, FORScan, HP Tuners, Master Ford, DPS, transmisiones y osciloscopio</a></li><li><a href="#diagramas">Diagramas eléctricos por marca, modelo y año, con registro gratuito</a></li><li><a href="#tienda">Software y recursos técnicos</a></li><li><a href="#calibraciones">Servicios de calibración y solicitudes técnicas personalizadas</a></li></ul></div></section>';
+html = html.replace('<main id="app"></main>', '<main id="app">'+fallback+'</main>');
+writeFileSync(indexPath, html);
+// The current SPA uses hash routes. Only the canonical, crawlable root belongs in this sitemap.
+writeFileSync(new URL('../dist/robots.txt',import.meta.url), 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+canonical+'sitemap.xml\n');
+writeFileSync(new URL('../dist/sitemap.xml',import.meta.url), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>'+canonical+'</loc></url></urlset>\n');
 
  // Server-side readiness check. Never expose secret values, tokens or provider responses.
  async function checkPayPalReadiness(){
