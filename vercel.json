@@ -1,1 +1,60 @@
-{"framework":null,"buildCommand":"node scripts/build.mjs","installCommand":"npm ci","outputDirectory":"dist"}
+{
+  "framework": null,
+  "buildCommand": "node scripts/build.mjs",
+  "installCommand": "npm ci",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/tienda",
+      "destination": "/tienda.html"
+    },
+    {
+      "source": "/calibraciones",
+      "destination": "/calibraciones.html"
+    },
+    {
+      "source": "/diagramas",
+      "destination": "/diagramas.html"
+    },
+    {
+      "source": "/academia",
+      "destination": "/academia.html"
+    },
+    {
+      "source": "/nosotros",
+      "destination": "/nosotros.html"
+    },
+    {
+      "source": "/contacto",
+      "destination": "/contacto.html"
+    },
+    {
+      "source": "/academia/curso-dps-chevrolet",
+      "destination": "/academia/curso-dps-chevrolet.html"
+    },
+    {
+      "source": "/academia/curso-forscan",
+      "destination": "/academia/curso-forscan.html"
+    },
+    {
+      "source": "/academia/curso-hp-tuners-principiantes",
+      "destination": "/academia/curso-hp-tuners-principiantes.html"
+    },
+    {
+      "source": "/academia/curso-master-ford",
+      "destination": "/academia/curso-master-ford.html"
+    },
+    {
+      "source": "/academia/curso-osciloscopio",
+      "destination": "/academia/curso-osciloscopio.html"
+    },
+    {
+      "source": "/academia/curso-transmisiones-4l60e-6l80e",
+      "destination": "/academia/curso-transmisiones-4l60e-6l80e.html"
+    },
+    {
+      "source": "/academia/curso-winols",
+      "destination": "/academia/curso-winols.html"
+    }
+  ]
+}

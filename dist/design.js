@@ -25,18 +25,18 @@ function company(){return heading('Nosotros','Tecnología y respaldo','ECU Fuel 
 const lastRender=render;
 render=function(){
  lastRender();
- const hashRoute=location.hash.slice(1)||'inicio';
- const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute;
+ const hashRoute=window.ecuRouteHash().slice(1)||'inicio';
+ const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute.startsWith('curso/')?'academia':hashRoute;
  document.body.dataset.page=route;
  const header=app.querySelector('.pagehead');
  if(header&&['tienda','calibraciones','academia'].includes(route))header.classList.add('cover',route);
- if(hashRoute!==route){
-  document.querySelector('.links a[href="#calibraciones"]')?.classList.add('active');
+ if(hashRoute.startsWith('servicio-calibracion/')){
+  document.querySelector('.links a[href="/calibraciones"]')?.classList.add('active');
   const title=header?.querySelector('h1')?.textContent;
   if(title)document.title=title+' | ECU Fuel Academy';
  }
  const menuButton=document.querySelector('.mobile');menuButton?.setAttribute('aria-expanded','false');
- document.querySelectorAll('.links a').forEach(a=>a.getAttribute('href')==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ document.querySelectorAll('.links a').forEach(a=>window.ecuLinkRoute(a)==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  const result=app.querySelector('#results');if(result&&!result.querySelector('.card'))result.innerHTML='<div class="empty">'+icon(route==='academia'?'academy':'file')+'<strong>Próximamente</strong><p>El equipo está preparando el catálogo. Vuelve a visitarnos para conocer las novedades.</p></div>';
  if(route==='cuenta'&&!user&&!authBusy&&!recovery){
   const form=app.querySelector('.formbox');
@@ -68,7 +68,7 @@ render();
   const seen = new Set();
   const tracked = new WeakMap();
   const observing = new Set();
-  let route = location.hash || '#inicio';
+  let route = window.ecuRouteHash() || '#inicio';
   let queued = false;
 
   const reveal = el => {
@@ -99,7 +99,7 @@ render();
 
   const scan = () => {
     queued = false;
-    const nextRoute = location.hash || '#inicio';
+    const nextRoute = window.ecuRouteHash() || '#inicio';
     if (route !== nextRoute) {
       route = nextRoute;
       reset();
@@ -150,7 +150,7 @@ render();
     const link = event.target.closest('a[href^="#"]');
     if (!link || event.defaultPrevented || event.button !== 0 ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
-        link.hash !== (location.hash || '#inicio')) return;
+        window.ecuLinkRoute(link) !== (window.ecuRouteHash() || '#inicio')) return;
     event.preventDefault();
     document.querySelector('#nav').classList.remove('open');
     document.querySelector('.mobile')?.setAttribute('aria-expanded','false');
@@ -299,10 +299,10 @@ render();
       if(!selectableDigital(p)){toast('Este artículo aún requiere confirmación de precio.');return}
       if(!count(id)){if(!canAdd(p))return;add(id)}
       const modal=document.querySelector('#modal');if(modal?.open)modal.close();
-      if(location.hash==='#carrito')render();else location.hash='carrito';
+      if(window.ecuRouteHash()==='#carrito')render();else location.hash='carrito';
       return
     }
-    if(name==='detail')detail(id);else if(name==='add'){add(id);if(location.hash==='#carrito')render()}else if(name==='minus'){const i=state.cart.indexOf(id);if(i>=0)removeCart(i)}else if(name==='remove'){state.cart=state.cart.filter(x=>x!==id);persist();render()}else if(name==='kind'){filters.kind=id;filters.category='';render()}else if(name==='reset'){Object.assign(filters,{kind:'',category:'',q:'',sort:'name',available:false});render()}
+    if(name==='detail')detail(id);else if(name==='add'){add(id);if(window.ecuRouteHash()==='#carrito')render()}else if(name==='minus'){const i=state.cart.indexOf(id);if(i>=0)removeCart(i)}else if(name==='remove'){state.cart=state.cart.filter(x=>x!==id);persist();render()}else if(name==='kind'){filters.kind=id;filters.category='';render()}else if(name==='reset'){Object.assign(filters,{kind:'',category:'',q:'',sort:'name',available:false});render()}
   });
   render();
 })();
@@ -389,7 +389,7 @@ render();
     if(user?.id!==owner)return;
     if(fresh.data&&current)Object.assign(current,fresh.data);
     if(box.isConnected&&m.open){m.close();showRequest(fresh.data||r)}
-    if(location.hash==='#cuenta')render();
+    if(window.ecuRouteHash()==='#cuenta')render();
     toast(approve?'Cotización aceptada.':'Revisión solicitada. Puedes agregar detalles en el chat.');
    }catch{out.textContent='No pudimos confirmar la respuesta. Actualiza tu cuenta y verifica la cotización vigente.'}
   }
@@ -428,10 +428,10 @@ render();
  let search='',cat='',courseData=[],metadataLoad=false,metaError=false,room=null,roomSeq=0;
  async function loadMetadata(){
   if(metadataLoad)return;metadataLoad=true;
-  try{const {data,error}=await db.from('courses').select('id,product_id,instructor,duration_minutes,requirements,syllabus');if(error)throw error;courseData=data||[];metaError=false;}catch{metaError=true;}finally{metadataLoad=false;if(location.hash==='#academia')render()}
+  try{const {data,error}=await db.from('courses').select('id,product_id,instructor,duration_minutes,requirements,syllabus');if(error)throw error;courseData=data||[];metaError=false;}catch{metaError=true;}finally{metadataLoad=false;if(window.ecuRouteHash()==='#academia')render()}
  }
  const metadata=p=>courseData.find(c=>c.product_id===p.id);
- const courseCard=p=>{const c=metadata(p),isLocked=locked(p),summary=(p.desc||'Consulta el programa del curso.').replace(/^Formación en línea\s*·\s*/i,'').replace(/\s+organizadas? en\s+/i,' · ').replace(/\.$/,'');return '<article class="card academy-course"><div class="academy-course-media">'+pic(p)+'<span class="academy-course-format">EN LÍNEA</span></div><div class="card-body"><h3>'+esc(p.name)+'</h3><p class="academy-excerpt">'+esc(summary)+'</p>'+((c?.instructor||c?.duration_minutes)?'<div class="academy-meta">'+(c?.instructor?icon('academy')+' '+esc(c.instructor):'')+(c?.duration_minutes?'<span>'+esc(duration(c.duration_minutes))+'</span>':'')+'</div>':'')+'<div class="academy-card-bottom">'+(!isLocked?'<strong class="price">'+currency(p)+'</strong>':'')+'<button type="button" class="btn secondary" data-academy-action="detail" data-academy-id="'+esc(p.id)+'">Ver programa</button></div>'+(!isLocked?paypalBuyButton(p):'<button type="button" class="btn secondary academy-locked" disabled aria-disabled="true" title="Inscripciones próximamente">'+icon('shield')+' Inscripción bloqueada</button>')+'</div></article>'};
+ const courseCard=p=>{const c=metadata(p),isLocked=locked(p),summary=(p.desc||'Consulta el programa del curso.').replace(/^Formación en línea\s*·\s*/i,'').replace(/\s+organizadas? en\s+/i,' · ').replace(/\.$/,'');return '<article class="card academy-course"><div class="academy-course-media">'+pic(p)+'<span class="academy-course-format">EN LÍNEA</span></div><div class="card-body"><h3>'+esc(p.name)+'</h3><p class="academy-excerpt">'+esc(summary)+'</p>'+((c?.instructor||c?.duration_minutes)?'<div class="academy-meta">'+(c?.instructor?icon('academy')+' '+esc(c.instructor):'')+(c?.duration_minutes?'<span>'+esc(duration(c.duration_minutes))+'</span>':'')+'</div>':'')+'<div class="academy-card-bottom">'+(!isLocked?'<strong class="price">'+currency(p)+'</strong>':'')+((window.ecuCoursePath(p.slug))?'<a class="btn secondary" href="'+esc(window.ecuCoursePath(p.slug))+'">Ver programa</a>':'<button type="button" class="btn secondary" data-academy-action="detail" data-academy-id="'+esc(p.id)+'">Ver programa</button>')+'</div>'+(!isLocked?paypalBuyButton(p):'<button type="button" class="btn secondary academy-locked" disabled aria-disabled="true" title="Inscripciones próximamente">'+icon('shield')+' Inscripción bloqueada</button>')+'</div></article>'};
  const list=()=>courses().filter(p=>(!cat||p.cat===cat)&&String(p.name+' '+p.desc+' '+p.cat).toLowerCase().includes(search.toLowerCase()));
  function refreshResults(){const out=document.querySelector('#academy-results');if(!out)return;const rows=list();document.querySelector('#academy-count').textContent=rows.length+' '+(rows.length===1?'curso':'cursos');out.innerHTML=rows.length?rows.map(courseCard).join(''):'<div class="shop-empty">'+icon('academy')+'<h3>'+(courses().length?'No encontramos cursos con esos filtros':'Pronto estarán disponibles nuestros cursos')+'</h3><p>'+(courses().length?'Intenta con otra búsqueda.':'Estamos preparando los programas de capacitación. Consulta con nuestro equipo para conocer las novedades.')+'</p><a class="btn secondary" href="'+whats+'" target="_blank" rel="noopener">Consultar por los cursos</a></div>'}
  catalogue=function(type,...args){
@@ -575,8 +575,8 @@ render();
    else if(a==='complete'){const l=room.flat.find(x=>x.id===room.selected);if(!l||b.disabled)return;const current=room,owner=user.id;b.disabled=true;try{const {error}=await db.from('lesson_progress').upsert({user_id:owner,lesson_id:l.id,completed:true,updated_at:new Date().toISOString()},{onConflict:'user_id,lesson_id'});if(error)throw error;if(room===current&&user?.id===owner){room.completed.set(l.id,{completed:true});render();toast('Lección marcada como estudiada.')}}catch{b.disabled=false;toast('No pudimos guardar el progreso.')}}
   }
  });
- window.addEventListener('hashchange',()=>{if(location.hash==='#academia')loadMetadata();if(location.hash!=='#cuenta'&&room){room=null;roomSeq++}});
- if(location.hash==='#academia')loadMetadata();render();
+ window.addEventListener('hashchange',()=>{if(window.ecuRouteHash()==='#academia')loadMetadata();if(window.ecuRouteHash()!=='#cuenta'&&room){room=null;roomSeq++}});
+ if(window.ecuRouteHash()==='#academia')loadMetadata();render();
 })();
 
 /* Original calibration catalog. Only vehicle and reference metadata is public. */
@@ -913,7 +913,7 @@ render();
       form.elements.marca.value=draft.brand;
       form.elements.modelo.value=draft.model;
       form.elements.motor.value=typeof draft.engine==='string'?draft.engine.slice(0,100):'';
-    }else if(user && !authBusy && !recovery && location.hash==='#cuenta'){
+    }else if(user && !authBusy && !recovery && window.ecuRouteHash()==='#cuenta'){
       app.querySelector('.section .wrap')?.insertAdjacentHTML('afterbegin',
         '<p>'+btn('Continuar solicitud de '+esc(draft.service),'#solicitud')+'</p>');
     }
@@ -922,7 +922,7 @@ render();
   const previousSolutionSubmit=sendRequest;
   sendRequest=async function(event){
     await previousSolutionSubmit(event);
-    if(event.target.dataset.sending==='true' && location.hash==='#cuenta'){
+    if(event.target.dataset.sending==='true' && window.ecuRouteHash()==='#cuenta'){
       draft=null;
       try{sessionStorage.removeItem(draftKey)}catch{}
     }
@@ -1182,7 +1182,7 @@ render();
  render=function(...args){
   previous(...args);
   const root=app.querySelector('[data-garage]'),form=app.querySelector('.tech-form');
-  if(!user||location.hash!=='#solicitud')pending=null;
+  if(!user||window.ecuRouteHash()!=='#solicitud')pending=null;
   if(!user&&document.querySelector('#modal .garage-editor'))document.querySelector('#modal').close();
   if(user&&!authBusy&&(root||form))load(root,form);
  };

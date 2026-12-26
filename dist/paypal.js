@@ -117,7 +117,7 @@ async function tickets(buttons){
 async function mount(){
  const box=document.querySelector('[data-efa-paid]');
  if(box&&!box.dataset.loaded&&user){box.dataset.loaded='1';deliver(box)}
- if(user&&location.hash==='#cuenta'){
+ if(user&&window.ecuRouteHash()==='#cuenta'){
  const buttons=[...document.querySelectorAll('.tech-request-card [data-tech-action="view"]:not([data-pp])')];
  buttons.forEach(b=>b.dataset.pp='check');if(buttons.length)tickets(buttons);
  }

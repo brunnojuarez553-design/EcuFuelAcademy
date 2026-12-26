@@ -6,7 +6,7 @@
  const services=new Set(['stage-1','stage-2','egr-off','mejora-de-consumo','inmo-off','dpf-off','otro-servicio']);
  const update=()=>{
    const banner=app.querySelector('.pagehead');if(!banner||banner.hasAttribute('data-banner-inspection'))return;
-   const route=location.hash.slice(1);
+   const route=window.ecuRouteHash().slice(1);
    const service=route.startsWith('servicio-calibracion/')?route.slice('servicio-calibracion/'.length):null;
    const file=service&&services.has(service)?'service-'+service+'.webp':main[route];
    if(!file)return;

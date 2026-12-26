@@ -189,7 +189,7 @@ function jobList(){
 }
 
 const adminBaseRender=render;
-render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminTab='resumen';adminSearch="";inboxState="";inboxPage=0;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(location.hash==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
+render=function(){if(!user||(adminLoadedFor&&adminLoadedFor!==user.id)){for(const key of Object.keys(adminData))adminData[key]=[];adminLoadedFor=null;adminTab='resumen';adminSearch="";inboxState="";inboxPage=0;adminLoadError='';adminRequests=[];adminOrders=[];courseFocus=null;}adminBaseRender();if(window.ecuRouteHash()==='#admin'&&state.admin&&user&&adminLoadedFor!==user.id&&!adminLoading&&!adminLoadError)queueMicrotask(()=>loadAdmin());};
 render();
 
 function stockLookupForm() {
