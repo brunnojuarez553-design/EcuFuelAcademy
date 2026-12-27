@@ -26,7 +26,7 @@ const lastRender=render;
 render=function(){
  lastRender();
  const hashRoute=window.ecuRouteHash().slice(1)||'inicio';
- const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute.startsWith('curso/')?'academia':hashRoute.startsWith('producto/')?'tienda':hashRoute;
+ const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute.startsWith('curso/')?'academia':hashRoute.startsWith('producto/')?'tienda':hashRoute.startsWith('articulo/')?'blog':hashRoute;
  document.body.dataset.page=route;
  const header=app.querySelector('.pagehead');
  if(header&&['tienda','calibraciones','academia'].includes(route))header.classList.add('cover',route);

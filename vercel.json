@@ -107,6 +107,22 @@
     {
       "source": "/calibraciones/otro-servicio",
       "destination": "/calibraciones/otro-servicio.html"
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog.html"
+    },
+    {
+      "source": "/blog/como-leer-diagramas-electricos-automotrices",
+      "destination": "/blog/como-leer-diagramas-electricos-automotrices.html"
+    },
+    {
+      "source": "/blog/que-significan-los-codigos-dtc-obd2",
+      "destination": "/blog/que-significan-los-codigos-dtc-obd2.html"
+    },
+    {
+      "source": "/blog/que-es-winols-calibracion-ecu",
+      "destination": "/blog/que-es-winols-calibracion-ecu.html"
     }
   ]
 }
