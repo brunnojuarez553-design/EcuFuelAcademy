@@ -38,9 +38,29 @@ const paypalBuyButton=p=>{
  const accessibleLabel=course?'Inscribirme en '+p.name:'Comprar '+p.name+' con PayPal';
  return '<button type="button" class="btn '+(course?'academy-enroll-button':'efa-buy-button')+'" data-shop-action="buy" data-shop-id="'+esc(p.id)+'" aria-label="'+esc(accessibleLabel)+'" '+(selectableDigital(p)?'':'disabled title="Precio o moneda pendiente de confirmación"')+'><span>'+label+'</span>'+(course?'':paypalLogoMarkup)+'</button>';
 };
+
+/* Responsive public catalog previews: keep full originals in product details. */
+const ecuCatalogMedia={"/assets/comparador-hexadecimal-real.webp":[856,700,720],"/assets/guia-express-dtc.webp":[618,412,618],"/assets/nissan-inmoff-real.webp":[831,351,720],"/assets/pinout-ecu.webp":[618,412,618],"/assets/toyolex-3-real.webp":[624,460,624],"/assets/winols-224-226-real.webp":[900,597,720],"/assets/courses/winols.webp":[439,439,0],"/assets/courses/transmisiones-4l60e-6l80e.webp":[439,439,0],"/assets/courses/dps-chevrolet.webp":[439,439,0],"/assets/courses/forscan.webp":[439,439,0],"/assets/courses/hp-tuners-principiantes.webp":[439,439,0],"/assets/courses/osciloscopio.webp":[439,439,0],"/assets/courses/master-ford.webp":[439,439,0]};
+function ecuCatalogImage(p,preview=true){
+ const source=p.image_url;
+ let path='';
+ try{const u=new URL(source);if(u.origin==='https://ecufuelacademy.com'&&!u.search&&!u.hash)path=u.pathname;}catch{}
+ const spec=Object.prototype.hasOwnProperty.call(ecuCatalogMedia,path)?ecuCatalogMedia[path]:null;
+ let src=source, attrs='';
+ if(spec){
+  attrs=' width="'+spec[0]+'" height="'+spec[1]+'"';
+  if(preview&&spec[2]){
+   const file=path.slice('/assets/'.length);
+   src='/assets/catalog/'+file;
+   attrs+=' srcset="'+esc(src)+' 480w, '+esc('/assets/catalog-large/'+file)+' '+spec[2]+'w" sizes="(max-width: 360px) 90vw, (max-width: 600px) 46vw, (max-width: 900px) 31vw, 420px"';
+  }
+ }
+ return '<img src="'+esc(src)+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async"'+attrs+'>';
+}
+
 const catalogCard=p=>{
  const safeImage=typeof p.image_url==='string'&&/^https:\/\/[^\s]+$/i.test(p.image_url);
- const visual=safeImage?'<div class="visual product"><img src="'+esc(p.image_url)+'" alt="'+esc(p.name)+'" loading="lazy"></div>':'<div class="visual">'+icon(p.icon)+'</div>';
+ const visual=safeImage?'<div class="visual product">'+ecuCatalogImage(p)+'</div>':'<div class="visual">'+icon(p.icon)+'</div>';
  return '<article class="card catalog-card">'+visual+'<div class="card-body"><div class="tag">'+esc(p.cat)+'</div><h3>'+esc(p.name)+'</h3><p class="catalog-card-description">'+esc(p.desc)+'</p><p class="price">'+(p.price==null?'Precio por confirmar':esc(p.currency||'USD')+' '+numberVe(p.price))+'</p><div class="efa-catalog-actions">'+(paypalDigital(p)&&(p.kind!=='course'||selectableDigital(p))&&window.ecuRouteHash()!=='#admin'?paypalBuyButton(p):'')+'<button class="btn secondary" onclick="detail(\''+p.id+'\')">Ver detalles</button></div></div></article>';
 };
 function toast(t){document.querySelector('.toast')?.remove();const div=document.createElement('div');div.className='toast';div.textContent=t;document.body.append(div);setTimeout(()=>div.remove(),3500)}

@@ -128,8 +128,8 @@ const template=readFileSync(new URL('index.html',output),'utf8')
  .replaceAll('https://ecu-fuel-academy.vercel.app/',home)
  .replace(/(href|src)="(assets\/|[\w-]+\.(?:css|js)(?:\?|"))/g,'$1="/$2')
  .replaceAll('url(assets/','url(/assets/')
- .replace(/(src="\/(?:app|design|live|admin|legal|paypal|banner-inspection)\.js)(?:\?[^"]*)?"/g,'$1?v=20261226perf"')
- .replace(/(href="\/(?:design|banner-inspection)\.css)(?:\?[^"]*)?"/g,'$1?v=20261226perf"')
+ .replace(/(src="\/(?:app|design|live|admin|legal|paypal|banner-inspection)\.js)(?:\?[^"]*)?"/g,'$1?v=20261227a11y"')
+ .replace(/(href="\/(?:design|banner-inspection)\.css)(?:\?[^"]*)?"/g,'$1?v=20261227a11y"')
  .replace('type="image/png" href="/assets/logo-transparent-v2.webp"','type="image/webp" href="/assets/logo-transparent-v2.webp"')
  .replace('</head>','<script src="/seo-route.js?v=1"></script></head>')
  .replace("includes(location.hash)","includes(window.ecuRouteHash())");
@@ -159,6 +159,7 @@ for(const p of pages){
  .replace(/(<meta property="og:url" content=")[^"]*(")/,'$1'+canonical+'$2')
  .replace('</head>','<link rel="canonical" href="'+canonical+'"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head>')
  .replace('<main id="app"></main>','<main id="app">'+fallback(p)+'</main>');
+ if(p.route==='inicio')out=out.replace('</head>','<link rel="preload" as="image" href="/assets/mobile/hero-hd.webp" media="(max-width:767px)" fetchpriority="high"><link rel="preload" as="image" href="/assets/hero-hd.webp" media="(min-width:768px)" fetchpriority="high"></head>');
  if(p.slug)out=out.replace('<head>','<head><base href="/">');
  const filename=p.path==='/'?'index.html':p.path.slice(1)+'.html';
  if(p.slug)mkdirSync(new URL('academia/',output),{recursive:true});
