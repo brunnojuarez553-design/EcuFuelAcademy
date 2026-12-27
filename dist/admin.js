@@ -162,6 +162,75 @@ async function loadAdminMetrics(force=false){
  }
 }
 
+
+function academyHealthSection(){
+ queueMicrotask(loadAcademyHealth);
+ return `<style>
+ .ecu-health{margin:0 0 22px;background:#fff;border:1px solid #d5dfe7;border-radius:14px;padding:18px;color:#142536;min-width:0}
+ .ecu-health-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+ .ecu-health-heading h3{margin:0}
+ .ecu-health-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ .ecu-health-card{border-radius:10px;padding:13px;background:#eef3f7;min-width:0}
+ .ecu-health-card strong{display:block;font-size:26px;line-height:1.2;color:#142536}
+ .ecu-health-card small{display:block;font-size:13px;color:#4c6175;overflow-wrap:anywhere}
+ .ecu-health-card:first-child{background:#122438;color:white}.ecu-health-card:first-child strong{color:#ff934f}.ecu-health-card:first-child small{color:#d3e1eb}
+ .ecu-health-bar{margin:12px 0 2px;width:100%;height:10px;accent-color:#e87523}
+ .ecu-health-note{font-size:13px;color:#4c6175;line-height:1.5;margin:8px 0 12px}
+ .ecu-health-alert{color:#943a13;font-weight:700}.ecu-health-ok{color:#1a6746;font-weight:700}
+ .ecu-health .tablebox{margin:12px 0}.ecu-health td{white-space:normal}
+ @media(max-width:600px){.ecu-health{padding:12px}.ecu-health-grid{grid-template-columns:1fr 1fr}.ecu-health-card:first-child{grid-column:1/-1}.ecu-health-card strong{font-size:23px}}
+ </style><section class="ecu-health" aria-label="Control de contenido"><div class="ecu-health-heading"><h3>Control de contenido</h3><button class="tab" type="button" onclick="loadAcademyHealth()">Actualizar archivos</button></div><div id="ecu-academy-health" aria-live="polite" aria-busy="true">Verificando lecciones y archivos…</div></section>`;
+}
+async function academyHealthRows(table,select){
+ const rows=[],size=500;
+ for(let from=0;;from+=size){
+  const {data,error}=await db.from(table).select(select).order('id',{ascending:true}).range(from,from+size-1);
+  if(error||!Array.isArray(data))throw Error('No se pudo consultar '+table);
+  rows.push(...data);
+  if(data.length<size)return rows;
+ }
+}
+function academyHealthSummarize(courses,modules,lessons,r2,legacy){
+ const video=new Set(),material=new Map();
+ for(const f of r2){if(!(Number(f.size_bytes)>0))continue;if(f.kind==='video')video.add(f.lesson_id);if(f.kind==='material')material.set(f.lesson_id,(material.get(f.lesson_id)||0)+1)}
+ for(const f of legacy){if(f.kind==='video'&&f.video_id)video.add(f.lesson_id);if(f.kind==='material'&&Number(f.size_bytes)>0)material.set(f.lesson_id,(material.get(f.lesson_id)||0)+1)}
+ const byModule=new Map();for(const l of lessons){if(!byModule.has(l.module_id))byModule.set(l.module_id,[]);byModule.get(l.module_id).push(l)}
+ return courses.map(c=>{
+  const courseModules=modules.filter(m=>m.course_id===c.id);
+  const all=courseModules.flatMap(m=>(byModule.get(m.id)||[]).map(l=>({...l,moduleTitle:m.title})));
+  const ready=all.filter(l=>l.published&&video.has(l.id)).length;
+  return {id:c.id,total:all.length,modules:courseModules.length,withVideo:all.filter(l=>video.has(l.id)).length,ready,drafts:all.filter(l=>!l.published).length,materials:all.reduce((n,l)=>n+(material.get(l.id)||0),0),missing:all.filter(l=>!video.has(l.id))};
+ });
+}
+async function loadAcademyHealth(){
+ const box=document.getElementById('ecu-academy-health');
+ if(!box||!state.admin||!user||adminTab!=='cursos'||courseFocus)return;
+ const owner=user.id,token=box.dataset.token=String(Number(box.dataset.token||0)+1);
+ const valid=()=>box.isConnected&&state.admin&&user?.id===owner&&adminTab==='cursos'&&!courseFocus&&box.dataset.token===token;
+ box.setAttribute('aria-busy','true');box.textContent='Verificando lecciones y archivos…';
+ try{
+  const [courses,modules,lessons,r2,legacy]=await Promise.all([
+   academyHealthRows('courses','id,product_id'),
+   academyHealthRows('course_modules','id,course_id,title'),
+   academyHealthRows('lessons','id,module_id,title,published'),
+   academyHealthRows('efa_lesson_files','id,lesson_id,kind,size_bytes'),
+   academyHealthRows('academy_resources','id,lesson_id,kind,size_bytes,video_id')
+  ]);
+  if(!valid())return;
+  const rows=academyHealthSummarize(courses,modules,lessons,r2,legacy).sort((a,b)=>courseName(a.id).localeCompare(courseName(b.id),'es'));
+  const sum=key=>rows.reduce((n,r)=>n+r[key],0);
+  const total=sum('total'),ready=sum('ready'),missing=total-sum('withVideo'),drafts=sum('drafts');
+  const fmt=n=>Number(n).toLocaleString('es-VE');
+  const cards=[['Lecciones publicadas con video',ready,'de '+fmt(total)+' lecciones existentes'],['Sin video asociado',missing,'Requieren revisión o carga'],['Lecciones en borrador',drafts,'No visibles para alumnos']];
+  const table=adminTable(['Curso','Lecciones con video','Publicadas con video','Materiales','Revisión'],rows.map(r=>[esc(courseName(r.id)),fmt(r.withVideo)+' / '+fmt(r.total),fmt(r.ready)+' / '+fmt(r.total),fmt(r.materials),'<span class="'+(r.total>0&&r.ready===r.total?'ecu-health-ok':'ecu-health-alert')+'">'+(r.total>0&&r.ready===r.total?'Completo':'Revisar')+'</span> <button type="button" class="tab" onclick="focusCourse(\''+esc(r.id)+'\')">Ver contenido</button>']),'No hay cursos registrados.');
+  const issues=rows.flatMap(r=>r.missing.map(l=>[esc(courseName(r.id)),esc(l.moduleTitle),esc(l.title),'<button class="tab" type="button" onclick="editMedia(\''+esc(l.id)+'\')">Recursos</button>']));
+  box.innerHTML='<div class="ecu-health-grid">'+cards.map(([label,n,hint])=>'<div class="ecu-health-card"><b>'+esc(label)+'</b><strong>'+fmt(n)+'</strong><small>'+esc(hint)+'</small></div>').join('')+'</div><progress class="ecu-health-bar" max="'+Math.max(total,1)+'" value="'+ready+'" aria-label="Lecciones publicadas con video"></progress><p class="ecu-health-note">'+(total?Math.round(ready/total*100)+' % de las lecciones publicadas con video asociado.':'Todavía no hay lecciones.')+' Se comprueba la asociación en la base de datos, no la reproducción ni el estado físico de cada archivo.</p>'+table+(issues.length?'<h4>Lecciones pendientes de video</h4>'+adminTable(['Curso','Módulo','Lección','Acción'],issues,''):'<p class="ecu-health-ok">'+(total?'Todas las lecciones registradas tienen video asociado.':'Sin lecciones para verificar.')+'</p>')+'<p class="ecu-health-note">El total no confirma que todos los archivos del Drive original estén importados.</p>';
+  box.setAttribute('aria-busy','false');
+ }catch{
+  if(valid()){box.setAttribute('aria-busy','false');box.innerHTML='<p role="alert">No se pudo consultar el estado del contenido. <button class="tab" onclick="loadAcademyHealth()">Reintentar</button></p>'}
+ }
+}
+
 function adminSection(){
  if(adminTab==='rendimiento')return adminMetricSection();
  if(adminTab==='actividad'){queueMicrotask(()=>loadActivity());return '<div id="activity-feed" aria-live="polite"></div>'}
@@ -172,7 +241,7 @@ function adminSection(){
  if(adminTab==='inscripciones')return adminTable(['Alumno','Curso','Estado','Acción'],adminData.enrollments.filter(e=>[profileName(e.user_id),courseName(e.course_id),e.status].some(v=>v.toLowerCase().includes(adminSearch))).map(e=>[esc(profileName(e.user_id)),esc(courseName(e.course_id)),adminStatus(e.status==='active','Activa','Acceso retirado'),'<button class="tab" onclick="toggleEnrollment(\''+e.user_id+'\',\''+e.course_id+'\')">'+(e.status==='active'?'Retirar acceso':'Restablecer acceso')+'</button>']),'Todavía no hay inscripciones.');
  if(adminTab==='pedidos')return inquiryPanel(true)+'<h3>Compras</h3>'+adminTable(['Pedido','Cliente','Artículos','Estado','Total'],adminData.orders.map(o=>[esc(o.id.slice(0,8)),esc(profileName(o.user_id)),esc((o.order_items||[]).map(i=>i.name_snapshot+' × '+i.quantity).join(', ')),esc(statuses[o.status]||o.status),esc(o.currency)+' '+numberVe(o.total)]),'Todavía no hay pedidos.');
  if(adminTab==='solicitudes')return inbox();
- if(adminTab==='cursos'){if(courseFocus)return courseStructure();return adminTable(['Curso','Instructor','Módulos','Acción'],adminData.courses.map(c=>[esc(courseName(c.id)),esc(c.instructor||'—'),String(adminData.modules.filter(m=>m.course_id===c.id).length),'<div class="row">'+adminEdit('course',c.id)+adminEdit('product',c.product_id,'Editar precio')+'<button class="tab" onclick="focusCourse(\''+c.id+'\')">Contenido</button></div>']),'Crea un curso con su temario o vincula un producto existente.');}
+ if(adminTab==='cursos'){if(courseFocus)return courseStructure();return academyHealthSection()+adminTable(['Curso','Instructor','Módulos','Acción'],adminData.courses.map(c=>[esc(courseName(c.id)),esc(c.instructor||'—'),String(adminData.modules.filter(m=>m.course_id===c.id).length),'<div class="row">'+adminEdit('course',c.id)+adminEdit('product',c.product_id,'Editar precio')+'<button class="tab" onclick="focusCourse(\''+c.id+'\')">Contenido</button></div>']),'Crea un curso con su temario o vincula un producto existente.');}
  return '<h3>Precios base de calibraciones</h3>'+adminTable(['Servicio','Precio USD','Acción'],(adminData.servicePrices||[]).filter(p=>p.title.toLowerCase().includes(adminSearch)).map(p=>[esc(p.title),'USD '+numberVe(p.usd),adminEdit('servicePrice',p.slug,'Editar precio')]),'No hay servicios que coincidan.')+'<h3>Productos y cursos</h3>'+catalogActions()+adminTable(['Producto','Categoría','Precio','Existencias','Estado','Acción'],matchesAdmin(adminItems,['name','slug','cat','kind']).map(p=>[coverThumb(p)+esc(p.name)+'<small class="admin-subtitle">'+esc(kinds[p.kind])+'</small>',esc(p.categories?.name||p.cat),p.price==null?'Precio pendiente':esc(p.currency)+' '+numberVe(p.price),p.stock==null?'—':String(p.stock),adminStatus(p.active),adminEdit('product',p.id)+catalogButtons(p)]),'Todavía no hay productos.');
 }
 function profileName(id){return adminData.profiles.find(p=>p.id===id)?.full_name||id.slice(0,8)}
