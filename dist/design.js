@@ -26,14 +26,14 @@ const lastRender=render;
 render=function(){
  lastRender();
  const hashRoute=window.ecuRouteHash().slice(1)||'inicio';
- const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute.startsWith('curso/')?'academia':hashRoute;
+ const route=hashRoute.startsWith('servicio-calibracion/')?'calibraciones':hashRoute.startsWith('curso/')?'academia':hashRoute.startsWith('producto/')?'tienda':hashRoute;
  document.body.dataset.page=route;
  const header=app.querySelector('.pagehead');
  if(header&&['tienda','calibraciones','academia'].includes(route))header.classList.add('cover',route);
  if(hashRoute.startsWith('servicio-calibracion/')){
   document.querySelector('.links a[href="/calibraciones"]')?.classList.add('active');
   const title=header?.querySelector('h1')?.textContent;
-  if(title)document.title=title+' | ECU Fuel Academy';
+  if(title)document.title=window.ecuTitle(hashRoute)||title+' | ECU Fuel Academy';
  }
  const menuButton=document.querySelector('.mobile');menuButton?.setAttribute('aria-expanded','false');
  document.querySelectorAll('.links a').forEach(a=>window.ecuLinkRoute(a)==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -247,7 +247,7 @@ render();
   const products = () => state.items.filter(p=>p.type==='tienda');
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   function card(p){
-    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+(paypalDigital(p)?paypalBuyButton(p):action('Consultar','add',p.id,!canAdd(p)?'disabled':''))+action('Ver detalles','detail',p.id)+'</div></div></div></article>';
+    return '<article class="card shop-product"><button class="shop-product-media" data-shop-action="detail" data-shop-id="'+esc(p.id)+'" aria-label="Ver '+esc(p.name)+'">'+picture(p)+'<span class="shop-stock '+(available(p)?'':'sold')+'">'+esc(status(p))+'</span></button><div class="card-body"><span class="tag">'+esc(p.cat)+'</span><h3>'+esc(p.name)+'</h3><p class="shop-desc">'+esc(p.desc)+'</p><div class="shop-card-end"><p class="price">'+price(p)+'</p><div class="shop-product-actions">'+(paypalDigital(p)?paypalBuyButton(p):action('Consultar','add',p.id,!canAdd(p)?'disabled':''))+(window.ecuProductPath(p.slug)?'<a class="btn secondary" href="'+esc(window.ecuProductPath(p.slug))+'" aria-label="Ver detalles de '+esc(p.name)+'">Ver detalles</a>':action('Ver detalles','detail',p.id))+'</div></div></div></article>';
   }
   function filtered(){
     const list=products().filter(p=>(!filters.kind||p.kind===filters.kind)&&(!filters.category||p.cat===filters.category)&&(!filters.available||available(p))&&norm(p.name+' '+p.desc+' '+p.cat).includes(norm(filters.q)));
@@ -885,7 +885,7 @@ render();
   const basePrice=service=>{const entry=servicePrices.find(x=>x.slug===slug(service));return entry?'USD '+numberVe(entry.usd):'Precio por confirmar'};
   function solutionPanel(){
     return '<section id="vehicle-solutions" style="margin-block:0 26px"><div class="heading"><div><h2>Soluciones de calibración</h2><p>Elige el servicio que necesitas.</p></div></div>'+
-      '<div class="shop-kinds">'+services.map(service=>'<a class="shop-kind" href="#'+serviceRoute+slug(service)+'"><span class="shop-kind-icon">'+icon('chip')+'</span><span><strong>'+esc(service)+'</strong><small>Desde '+basePrice(service)+'</small></span></a>').join('')+'</div></section>';
+      '<div class="shop-kinds">'+services.map(service=>'<a class="shop-kind" href="'+esc(window.ecuServicePath(slug(service))||('#'+serviceRoute+slug(service)))+'"><span class="shop-kind-icon">'+icon('chip')+'</span><span><strong>'+esc(service)+'</strong><small>Desde '+basePrice(service)+'</small></span></a>').join('')+'</div></section>';
   }
   function solutionDetail(){
     return '<div data-vehicle-solution-detail><div class="heading"><div><h2>Selecciona tu vehículo</h2><p>Elige una marca y un modelo para consultar las soluciones disponibles.</p></div></div>'+
@@ -905,7 +905,7 @@ render();
     const banner=heading('Soluciones de calibración',service,'Precio base: '+basePrice(service)+' · Consulta la disponibilidad o pide una solución personalizada.')
       .replace('class="pagehead"','class="pagehead" data-service-banner style="--service-banner:url(assets/calibration-services/'+slug(service)+'.webp)"');
     return banner+
-      section('<div class="row" style="margin-bottom:24px">'+btn('Volver a Calibraciones','#calibraciones',true)+'</div>'+solutionDetail());
+      section('<div class="row" style="margin-bottom:24px">'+btn('Volver a Calibraciones','#calibraciones',true)+'</div>'+solutionDetail())+(window.ecuServiceInfo?window.ecuServiceInfo(route):'');
   };
   function refreshSolutionDetail(panel,focusSelector){
     panel.outerHTML=solutionDetail();

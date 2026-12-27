@@ -55,6 +55,58 @@
     {
       "source": "/academia/curso-winols",
       "destination": "/academia/curso-winols.html"
+    },
+    {
+      "source": "/tienda/comparador-hexadecimal",
+      "destination": "/tienda/comparador-hexadecimal.html"
+    },
+    {
+      "source": "/tienda/guia-express-dtc",
+      "destination": "/tienda/guia-express-dtc.html"
+    },
+    {
+      "source": "/tienda/nissan-inmoff",
+      "destination": "/tienda/nissan-inmoff.html"
+    },
+    {
+      "source": "/tienda/pinout-ecu",
+      "destination": "/tienda/pinout-ecu.html"
+    },
+    {
+      "source": "/tienda/toyolex-3",
+      "destination": "/tienda/toyolex-3.html"
+    },
+    {
+      "source": "/tienda/winols-224-226",
+      "destination": "/tienda/winols-224-226.html"
+    },
+    {
+      "source": "/calibraciones/stage-1",
+      "destination": "/calibraciones/stage-1.html"
+    },
+    {
+      "source": "/calibraciones/stage-2",
+      "destination": "/calibraciones/stage-2.html"
+    },
+    {
+      "source": "/calibraciones/egr-off",
+      "destination": "/calibraciones/egr-off.html"
+    },
+    {
+      "source": "/calibraciones/mejora-de-consumo",
+      "destination": "/calibraciones/mejora-de-consumo.html"
+    },
+    {
+      "source": "/calibraciones/inmo-off",
+      "destination": "/calibraciones/inmo-off.html"
+    },
+    {
+      "source": "/calibraciones/dpf-off",
+      "destination": "/calibraciones/dpf-off.html"
+    },
+    {
+      "source": "/calibraciones/otro-servicio",
+      "destination": "/calibraciones/otro-servicio.html"
     }
   ]
 }
