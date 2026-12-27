@@ -278,7 +278,7 @@ render();
   document.querySelector('#modal').addEventListener('close',()=>document.querySelector('#modal').classList.remove('shop-modal'));
   add=function(id){
     const p=state.items.find(x=>x.id===id);if(p&&courseLocked(p)){toast('Las inscripciones de este curso aún no están habilitadas.');return}if(!p||!canAdd(p)){toast('No hay más unidades disponibles para este artículo.');return}
-    state.cart.push(id);persist();update();const m=document.querySelector('#modal');if(m.open)m.close();updateResults();toast('Producto agregado al carrito.');
+    state.cart.push(id);persist();window.ecuAnalytics?.track('cart_item_added');update();const m=document.querySelector('#modal');if(m.open)m.close();updateResults();toast('Producto agregado al carrito.');
   };
   const grouped=()=>[...new Set(state.cart)].map(id=>({id,p:state.items.find(x=>x.id===id),qty:count(id)}));
   const pendingPrice=rows=>rows.some(({p})=>!p||quoteOnly(p));
@@ -358,6 +358,7 @@ render();
   try{
    const {data,error}=await db.from('technical_requests').insert({user_id:user.id,garage_id:val('garage_id')||null,vehicle_make:val('marca'),vehicle_model:val('modelo'),vehicle_year:year,engine:val('motor')||null,ecu:val('ecu')||null,calibration_number:val('calibration_number'),hardware_number:val('hardware_number'),read_tool:val('read_tool'),description:[val('calibrationService')&&'Servicio solicitado: '+val('calibrationService'),val('detalle')].filter(Boolean).join('\n\n')}).select('*').single();
    if(error)throw error;
+   window.ecuAnalytics?.track('calibration_request_submitted');
    state.requests=[data,...state.requests.filter(r=>r.id!==data.id)];
    let attachError=false;
    if(file?.name){

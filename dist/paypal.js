@@ -98,7 +98,7 @@ function paymentGate(label,available,create){
  const pay=document.createElement('button');pay.type='button';pay.className='btn efa-pay-button';if(available&&label==='Pagar con PayPal'){pay.innerHTML='<span>Pagar con</span>'+paypalLogoMarkup;pay.classList.add('efa-paypal-branded');pay.setAttribute('aria-label','Pagar con PayPal')}else pay.textContent=available?label:'Pago no disponible por el momento';pay.disabled=true;
  let busy=false;const sync=()=>{pay.disabled=!available||!input.checked||busy};
  input.addEventListener('change',sync);
- pay.onclick=async()=>{if(!available||!input.checked||busy)return;busy=true;input.disabled=true;sync();try{const order=await create({termsAccepted:true,termsVersion:'2026-12-22-v2'});location.assign(order.url)}catch(e){toast(e.message);busy=false;input.disabled=false;sync()}};
+ pay.onclick=async()=>{if(!available||!input.checked||busy)return;busy=true;input.disabled=true;sync();try{const order=await create({termsAccepted:true,termsVersion:'2026-12-22-v2'});if(label==='Pagar con PayPal')window.ecuAnalytics?.track('checkout_started');location.assign(order.url)}catch(e){toast(e.message);busy=false;input.disabled=false;sync()}};
  group.append(line,pay);return group;
 }
 async function tickets(buttons){
@@ -144,7 +144,7 @@ if(['cancel','ok'].includes(params.get('pp'))){
  history.replaceState(null,'','/#carrito');
  if(!ok){render();toast('Pago cancelado. Conservamos tu carrito.');return}
  call('finish',{remote}).then(j=>{
- if(j.mode==='live'){state.cart=state.cart.filter(id=>!j.ids.includes(id));localStorage.setItem('ecu-fuel-cart-v1',JSON.stringify(state.cart));update();location.replace('/#cuenta');location.reload()}
+ if(j.mode==='live'){window.ecuAnalytics?.track('payment_return_confirmed');state.cart=state.cart.filter(id=>!j.ids.includes(id));localStorage.setItem('ecu-fuel-cart-v1',JSON.stringify(state.cart));update();location.replace('/#cuenta');location.reload()}
  render();toast(j.mode==='sandbox'?'Prueba completada sin cobro.':'Pago confirmado. Consulta Mis compras.');
  }).catch(e=>{render();toast(e.message)});
 }

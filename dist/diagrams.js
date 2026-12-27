@@ -18,6 +18,7 @@
   try{
    const result=await db.auth.signUp({email:d.email.trim(),password:d.password,options:{data:p,emailRedirectTo:location.origin}});
    if(result.error)throw result.error;
+   window.ecuAnalytics?.track('registration_submitted');
    if(!result.data.session){authMode='login';authError='Revisa tu correo para confirmar la cuenta.';render()}
    else{await syncUser(result.data.session);location.hash=returnToDiagrams?'diagramas':'cuenta'}
   }catch(err){authError=errorVe(err);render()}finally{b.disabled=false}
